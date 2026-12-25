@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -32,6 +33,19 @@ Route::prefix('v1')->group(function () {
         Route::post('/refresh', [AuthController::class, 'refresh'])
             ->middleware('throttle:10,1');
 
+    });
+
+    // Public product endpoints
+    Route::get('/products', [ProductController::class, 'index']);
+    Route::get('/products/{slug}', [ProductController::class, 'show']);
+
+    // Administrator-only product management
+    Route::middleware('auth:api')->group(function () {
+        Route::post('/products', [ProductController::class, 'store']);
+        Route::put('/products/{product}', [ProductController::class, 'update'])
+            ->whereNumber('product');
+        Route::delete('/products/{product}', [ProductController::class, 'destroy'])
+            ->whereNumber('product');
     });
 
     /*
