@@ -1,61 +1,55 @@
-function App() {
-  return (
-      <div className="min-h-screen bg-slate-950 text-white">
+import {
+    BrowserRouter,
+    Navigate,
+    Route,
+    Routes,
+} from 'react-router-dom';
 
-        <nav className="border-b border-slate-800 px-8 py-5">
-          <div className="mx-auto max-w-7xl">
-            <h1 className="text-2xl font-bold text-blue-400">
-              PayFlow
-            </h1>
+import { CartProvider } from './context/CartContext';
 
-            <p className="text-sm text-slate-400">
-              Purchase, Payment & Subscription Platform
-            </p>
-          </div>
-        </nav>
+import Navbar from './components/Navbar';
+import ProtectedRoute from './components/ProtectedRoute';
 
-        <main className="mx-auto max-w-7xl px-8 py-20">
+import Login from './pages/Login';
+import Register from './pages/Register';
+import Products from './pages/Products';
+import Cart from './pages/Cart';
+import Orders from './pages/Orders';
+import OrderDetails from './pages/OrderDetails';
 
-          <div className="max-w-2xl">
+function CustomerLayout() {
+    return (
+        <>
+            <Navbar />
 
-                    <span className="rounded-full bg-blue-500/10 px-4 py-2 text-sm text-blue-400">
-                        Payment Infrastructure
-                    </span>
-
-            <h2 className="mt-8 text-5xl font-bold leading-tight">
-              Payments made
-              <span className="text-blue-400">
-                            {" "}simple.
-                        </span>
-            </h2>
-
-            <p className="mt-6 text-lg text-slate-400">
-              Manage purchases, subscriptions, invoices
-              and payments from one platform.
-            </p>
-
-            <div className="mt-10 flex flex-wrap gap-4">
-
-              <button className="rounded-lg bg-blue-600 px-6 py-3 font-semibold hover:bg-blue-700">
-                Explore Platform
-              </button>
-
-              <button className="rounded-lg border border-slate-700 px-6 py-3 font-semibold hover:bg-slate-800">
-                Learn More
-              </button>
-
-            </div>
-
-          </div>
-
-        </main>
-
-        <footer className="border-t border-slate-800 px-8 py-6 text-center text-sm text-slate-500">
-          PayFlow © 2026. All rights reserved.
-        </footer>
-
-      </div>
-  )
+            <Routes>
+                <Route path="/products" element={<Products />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="/orders" element={<Orders />} />
+                <Route path="/orders/:id" element={<OrderDetails />} />
+            </Routes>
+        </>
+    );
 }
 
-export default App
+export default function App() {
+    return (
+        <CartProvider>
+            <BrowserRouter>
+                <Routes>
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
+
+                    <Route element={<ProtectedRoute />}>
+                        <Route path="/*" element={<CustomerLayout />} />
+                    </Route>
+
+                    <Route
+                        path="/"
+                        element={<Navigate to="/products" replace />}
+                    />
+                </Routes>
+            </BrowserRouter>
+        </CartProvider>
+    );
+}
