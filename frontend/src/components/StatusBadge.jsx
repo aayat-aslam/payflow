@@ -14,8 +14,12 @@ export default function StatusBadge({ status }) {
 
     return (
         <span
-            className={`inline-block rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${tone}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap ${tone}`}
         >
+            <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-current"
+            />
             {label}
         </span>
     );

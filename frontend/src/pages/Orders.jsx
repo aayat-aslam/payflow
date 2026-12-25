@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import Message from '../components/Message';
+import OrderRow from '../components/OrderRow';
 import PageHeader from '../components/PageHeader';
 import Pagination from '../components/Pagination';
-import StatusBadge from '../components/StatusBadge';
-import { formatDate, formatPrice } from '../lib/format';
+
+// Shared by the heading row and each order so the columns line up.
+const COLUMNS = 'gap-x-4 md:grid-cols-[2.75rem_1fr_6.5rem_9rem_7.5rem_1.25rem]';
 
 export default function Orders() {
     const [orders, setOrders] = useState([]);
     const [page, setPage] = useState(1);
     const [lastPage, setLastPage] = useState(1);
+    const [total, setTotal] = useState(null);
     const [attempt, setAttempt] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -27,6 +30,7 @@ export default function Orders() {
                 if (active) {
                     setOrders(response.data.data || []);
                     setLastPage(response.data.meta?.last_page ?? 1);
+                    setTotal(response.data.meta?.total ?? null);
                 }
             } catch (err) {
                 if (active) {
@@ -72,7 +76,7 @@ export default function Orders() {
                 className="mt-8 space-y-3"
             >
                 {[1, 2, 3, 4].map((n) => (
-                    <div key={n} className="skeleton h-20" />
+                    <div key={n} className="skeleton h-24" />
                 ))}
             </div>
         );
@@ -108,59 +112,45 @@ export default function Orders() {
         );
     } else {
         content = (
-            <ul className="panel mt-8 divide-y divide-line overflow-hidden">
-                {orders.map((order) => (
-                    <li key={order.id}>
-                        <Link
-                            to={`/orders/${order.id}`}
-                            className="grid grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2 px-5 py-4 -outline-offset-4 transition-colors hover:bg-brand-soft/50 sm:grid-cols-[auto_1fr_9rem_8rem]"
-                        >
-                            <span
-                                aria-hidden="true"
-                                className="hidden size-11 place-items-center rounded-xl bg-brand-soft font-bold text-brand sm:grid"
-                            >
-                                {order.items?.[0]?.product_name
-                                    .charAt(0)
-                                    .toUpperCase()}
-                            </span>
+            <div className="panel mt-8 overflow-hidden shadow-xl shadow-brand-dark/5">
+                {/* Column headings; phones show a stacked layout instead. */}
+                <div
+                    aria-hidden="true"
+                    className={`hidden bg-brand px-4 py-3 text-sm font-semibold text-white sm:px-6 md:grid ${COLUMNS}`}
+                >
+                    <span className="col-span-2">Order</span>
+                    <span>Date</span>
+                    <span>Status</span>
+                    <span className="text-right">Price</span>
+                </div>
 
-                            <div className="min-w-0">
-                                <p className="truncate font-semibold">
-                                    {order.items
-                                        ?.map((item) => item.product_name)
-                                        .join(', ')}
-                                </p>
-
-                                <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm text-muted">
-                                    <span>{order.order_number}</span>
-                                    <span className="whitespace-nowrap">
-                                        {formatDate(order.created_at)}
-                                    </span>
-                                </p>
-                            </div>
-
-                            <p className="text-right font-bold tabular-nums sm:order-last">
-                                {formatPrice(
-                                    order.total_amount,
-                                    order.currency
-                                )}
-                            </p>
-
-                            <div>
-                                <StatusBadge status={order.status} />
-                            </div>
-                        </Link>
-                    </li>
-                ))}
-            </ul>
+                <ul className="divide-y divide-line">
+                    {orders.map((order) => (
+                        <li key={order.id}>
+                            <OrderRow order={order} columns={COLUMNS} />
+                        </li>
+                    ))}
+                </ul>
+            </div>
         );
     }
 
     return (
         <main className="page">
-            <PageHeader title="Orders">
-                Open an order to see its details.
-            </PageHeader>
+            <div className="rings flex flex-wrap items-end justify-between gap-6 rounded-3xl bg-brand px-6 py-8 text-white sm:px-10 sm:py-12">
+                <PageHeader title="Orders" inverted>
+                    Open an order to see its details.
+                </PageHeader>
+
+                {total > 0 && (
+                    <p className="rounded-2xl bg-white px-5 py-3 text-sm text-muted">
+                        <span className="mr-2 text-2xl font-bold text-ink tabular-nums">
+                            {total}
+                        </span>
+                        {total === 1 ? 'order placed' : 'orders placed'}
+                    </p>
+                )}
+            </div>
 
             {content}
 
