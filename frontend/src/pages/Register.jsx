@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Alert from '../components/Alert';
+import AuthLayout from '../components/AuthLayout';
+import Field from '../components/Field';
 import api from '../services/api';
 
 export default function Register() {
@@ -56,127 +59,74 @@ export default function Register() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4 py-10">
-            <form
-                onSubmit={handleSubmit}
-                className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg"
-            >
-                <h1 className="text-3xl font-bold text-slate-900">
-                    Create your account
-                </h1>
+        <AuthLayout
+            title="Create your account"
+            intro="You can start ordering straight away."
+        >
+            <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+                {error && <Alert>{error}</Alert>}
 
-                <p className="mt-2 text-slate-500">
-                    Join PayFlow and get started.
-                </p>
+                <Field
+                    label="Full name"
+                    type="text"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    maxLength={255}
+                    value={form.name}
+                    onChange={handleChange}
+                    error={errors.name?.[0]}
+                />
 
-                {error && (
-                    <div className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                        {error}
-                    </div>
-                )}
+                <Field
+                    label="Email"
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                    value={form.email}
+                    onChange={handleChange}
+                    error={errors.email?.[0]}
+                />
 
-                <div className="mt-6">
-                    <label className="mb-2 block text-sm font-medium">
-                        Full name
-                    </label>
+                <Field
+                    label="Password"
+                    type="password"
+                    name="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={form.password}
+                    onChange={handleChange}
+                    error={errors.password?.[0]}
+                    hint="At least 8 characters."
+                />
 
-                    <input
-                        type="text"
-                        name="name"
-                        value={form.name}
-                        onChange={handleChange}
-                        required
-                        maxLength={255}
-                        className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-blue-500"
-                        placeholder="Your full name"
-                    />
-
-                    {errors.name && (
-                        <p className="mt-1 text-sm text-red-600">
-                            {errors.name[0]}
-                        </p>
-                    )}
-                </div>
-
-                <div className="mt-4">
-                    <label className="mb-2 block text-sm font-medium">
-                        Email address
-                    </label>
-
-                    <input
-                        type="email"
-                        name="email"
-                        value={form.email}
-                        onChange={handleChange}
-                        required
-                        className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-blue-500"
-                        placeholder="you@example.com"
-                    />
-
-                    {errors.email && (
-                        <p className="mt-1 text-sm text-red-600">
-                            {errors.email[0]}
-                        </p>
-                    )}
-                </div>
-
-                <div className="mt-4">
-                    <label className="mb-2 block text-sm font-medium">
-                        Password
-                    </label>
-
-                    <input
-                        type="password"
-                        name="password"
-                        value={form.password}
-                        onChange={handleChange}
-                        required
-                        minLength={8}
-                        className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-blue-500"
-                        placeholder="Minimum 8 characters"
-                    />
-
-                    {errors.password && (
-                        <p className="mt-1 text-sm text-red-600">
-                            {errors.password[0]}
-                        </p>
-                    )}
-                </div>
-
-                <div className="mt-4">
-                    <label className="mb-2 block text-sm font-medium">
-                        Confirm password
-                    </label>
-
-                    <input
-                        type="password"
-                        name="password_confirmation"
-                        value={form.password_confirmation}
-                        onChange={handleChange}
-                        required
-                        className="w-full rounded-lg border border-slate-300 p-3 outline-none focus:border-blue-500"
-                        placeholder="Re-enter your password"
-                    />
-                </div>
+                <Field
+                    label="Confirm password"
+                    type="password"
+                    name="password_confirmation"
+                    autoComplete="new-password"
+                    required
+                    value={form.password_confirmation}
+                    onChange={handleChange}
+                />
 
                 <button
                     type="submit"
                     disabled={loading}
-                    className="mt-6 w-full rounded-lg bg-blue-600 p-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn btn-primary w-full"
                 >
                     {loading ? 'Creating account...' : 'Create account'}
                 </button>
-
-                <p className="mt-6 text-center text-sm text-slate-600">
-                    Already have an account?{' '}
-                    <Link
-                        to="/login"
-                        className="font-semibold text-blue-600 hover:underline"
-                    >
-                        Sign in
-                    </Link>
-                </p>
             </form>
-        </div>
+
+            <p className="mt-8 text-sm text-muted">
+                Already have an account?{' '}
+                <Link to="/login" className="link">
+                    Sign in
+                </Link>
+            </p>
+        </AuthLayout>
     );
 }

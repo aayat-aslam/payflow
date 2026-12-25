@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import Alert from '../components/Alert';
+import Message from '../components/Message';
+import PageHeader from '../components/PageHeader';
+import StatusBadge from '../components/StatusBadge';
+import { formatDateTime, formatPrice } from '../lib/format';
 import api from '../services/api';
-
-function formatPrice(amount, currency) {
-    return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency,
-    }).format(amount / 100);
-}
 
 export default function OrderDetails() {
     const { id } = useParams();
+    const location = useLocation();
 
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -48,115 +47,138 @@ export default function OrderDetails() {
     }, [id]);
 
     if (loading) {
-        return <p className="p-10 text-center">Loading order...</p>;
+        return (
+            <main className="page">
+                <div
+                    role="status"
+                    aria-label="Loading order"
+                    className="skeleton mx-auto h-112 max-w-xl"
+                />
+            </main>
+        );
     }
 
     if (error || !order) {
         return (
-            <p className="p-10 text-center text-red-600">
-                {error || 'Order not found.'}
-            </p>
+            <main className="page">
+                <PageHeader title="Order" />
+
+                <Message
+                    title="This order didn't load"
+                    action={
+                        <Link to="/orders" className="btn btn-primary">
+                            Back to orders
+                        </Link>
+                    }
+                >
+                    {error || 'Order not found.'}
+                </Message>
+            </main>
         );
     }
 
     return (
-        <main className="mx-auto max-w-4xl px-6 py-10">
-            <Link to="/orders" className="text-blue-600">
-                ← Back to orders
-            </Link>
+        <main className="page">
+            <title>{`Order ${order.order_number} | PayFlow`}</title>
 
-            <div className="mt-6 rounded-2xl border bg-white p-8">
-                <h1 className="text-3xl font-bold">
-                    Order details
-                </h1>
+            <div className="mx-auto max-w-xl">
+                <Link to="/orders" className="link text-sm">
+                    Back to orders
+                </Link>
 
-                <p className="mt-3 text-slate-500">
-                    {order.order_number}
-                </p>
+                {location.state?.created && (
+                    <Alert tone="success" className="mt-5">
+                        Your order has been placed.
+                    </Alert>
+                )}
 
-                <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <p className="text-sm text-slate-500">
-                            Status
-                        </p>
-                        <p className="font-semibold">
-                            {order.status}
-                        </p>
-                    </div>
+                <article className="panel mt-5 overflow-hidden shadow-xl shadow-brand-dark/5">
+                    <header className="rings bg-brand p-6 text-white sm:p-8">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h1 className="text-lg font-semibold">
+                                Order details
+                            </h1>
 
-                    <div>
-                        <p className="text-sm text-slate-500">
-                            Created
-                        </p>
-                        <p className="font-semibold">
-                            {new Date(
-                                order.created_at
-                            ).toLocaleString()}
-                        </p>
-                    </div>
-                </div>
-
-                <h2 className="mt-8 text-xl font-bold">
-                    Items
-                </h2>
-
-                <div className="mt-4 space-y-4">
-                    {order.items?.map((item) => (
-                        <div
-                            key={item.id}
-                            className="flex justify-between gap-4 border-b pb-4"
-                        >
-                            <div>
-                                <p className="font-semibold">
-                                    {item.product_name}
-                                </p>
-
-                                <p className="text-sm text-slate-500">
-                                    Quantity: {item.quantity}
-                                </p>
-                            </div>
-
-                            <p className="font-semibold">
-                                {formatPrice(
-                                    item.total_amount,
-                                    item.currency
-                                )}
-                            </p>
+                            <StatusBadge status={order.status} />
                         </div>
-                    ))}
-                </div>
 
-                <div className="mt-6 space-y-2 border-t pt-5">
-                    <div className="flex justify-between">
-                        <span>Subtotal</span>
-                        <span>
-                            {formatPrice(
-                                order.subtotal_amount,
-                                order.currency
-                            )}
-                        </span>
-                    </div>
-
-                    <div className="flex justify-between">
-                        <span>Tax</span>
-                        <span>
-                            {formatPrice(
-                                order.tax_amount,
-                                order.currency
-                            )}
-                        </span>
-                    </div>
-
-                    <div className="flex justify-between text-xl font-bold">
-                        <span>Total</span>
-                        <span>
+                        <p className="mt-6 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
                             {formatPrice(
                                 order.total_amount,
                                 order.currency
                             )}
-                        </span>
+                        </p>
+
+                        <p className="mt-3 flex flex-wrap gap-x-4 text-sm">
+                            <span>{order.order_number}</span>
+                            <span>{formatDateTime(order.created_at)}</span>
+                        </p>
+                    </header>
+
+                    <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+                        <ul className="pt-2">
+                            {order.items?.map((item) => (
+                                <li
+                                    key={item.id}
+                                    className="flex justify-between gap-4 border-b border-line py-4 last:border-0"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="font-semibold break-words">
+                                            {item.product_name}
+                                        </p>
+
+                                        <p className="text-sm text-muted tabular-nums">
+                                            {item.quantity} ×{' '}
+                                            {formatPrice(
+                                                item.unit_amount,
+                                                item.currency
+                                            )}
+                                        </p>
+                                    </div>
+
+                                    <p className="font-semibold tabular-nums">
+                                        {formatPrice(
+                                            item.total_amount,
+                                            item.currency
+                                        )}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+
+                        <dl className="space-y-2 border-t border-line pt-5 tabular-nums">
+                            <div className="flex justify-between text-muted">
+                                <dt>Subtotal</dt>
+                                <dd>
+                                    {formatPrice(
+                                        order.subtotal_amount,
+                                        order.currency
+                                    )}
+                                </dd>
+                            </div>
+
+                            <div className="flex justify-between text-muted">
+                                <dt>Tax</dt>
+                                <dd>
+                                    {formatPrice(
+                                        order.tax_amount,
+                                        order.currency
+                                    )}
+                                </dd>
+                            </div>
+
+                            <div className="flex items-baseline justify-between pt-2 text-xl font-bold">
+                                <dt>Total</dt>
+                                <dd>
+                                    {formatPrice(
+                                        order.total_amount,
+                                        order.currency
+                                    )}
+                                </dd>
+                            </div>
+                        </dl>
                     </div>
-                </div>
+                </article>
             </div>
         </main>
     );

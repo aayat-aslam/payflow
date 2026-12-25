@@ -1,13 +1,85 @@
 @import "tailwindcss";
 
-:root {
-  font-family: Inter, system-ui, sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+@theme {
+  --color-canvas: #f5f7fc;
+  --color-ink: #0b1633;
+  --color-muted: #54607c;
+  --color-line: #dee5f2;
+  --color-brand: #1f5bff;
+  --color-brand-dark: #0b2f9e;
+  --color-brand-soft: #e7eeff;
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family: Inter, system-ui, sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-canvas text-ink;
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid #7ea2ff;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10;
+  }
+
+  .panel {
+    @apply rounded-2xl border border-line bg-white;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-dark;
+  }
+
+  .btn-secondary {
+    @apply border border-line bg-white text-ink hover:border-brand hover:text-brand;
+  }
+
+  .link {
+    @apply font-semibold text-brand underline-offset-4 hover:underline;
+  }
+
+  .skeleton {
+    @apply rounded-2xl bg-line motion-safe:animate-pulse;
+  }
+
+  /* Rings in the top right corner of blue surfaces. They fade out before
+     reaching the text on the left. */
+  .rings {
+    background-image: radial-gradient(
+      circle at 100% 0%,
+      rgb(255 255 255 / 0.16) 0 3rem,
+      transparent 3rem 6rem,
+      rgb(255 255 255 / 0.11) 6rem 9rem,
+      transparent 9rem 12rem,
+      rgb(255 255 255 / 0.06) 12rem 15rem,
+      transparent 15rem
+    );
+  }
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import Message from '../components/Message';
+import PageHeader from '../components/PageHeader';
 import Pagination from '../components/Pagination';
 import ProductCard from '../components/ProductCard';
 
@@ -7,6 +9,7 @@ export default function Products() {
     const [products, setProducts] = useState([]);
     const [page, setPage] = useState(1);
     const [lastPage, setLastPage] = useState(1);
+    const [attempt, setAttempt] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -42,56 +45,85 @@ export default function Products() {
         return () => {
             active = false;
         };
-    }, [page]);
+    }, [page, attempt]);
 
     const changePage = (nextPage) => {
         setLoading(true);
         setError('');
         setPage(nextPage);
+        window.scrollTo({ top: 0 });
     };
 
-    if (loading) {
-        return <p className="p-10 text-center">Loading products...</p>;
-    }
+    const retry = () => {
+        setLoading(true);
+        setError('');
+        setAttempt((current) => current + 1);
+    };
 
-    if (error) {
-        return (
-            <p className="p-10 text-center text-red-600">
+    let content;
+
+    if (loading) {
+        content = (
+            <div
+                role="status"
+                aria-label="Loading products"
+                className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            >
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <div key={n} className="skeleton h-80" />
+                ))}
+            </div>
+        );
+    } else if (error) {
+        content = (
+            <Message
+                title="Products didn't load"
+                action={
+                    <button
+                        type="button"
+                        onClick={retry}
+                        className="btn btn-primary"
+                    >
+                        Try again
+                    </button>
+                }
+            >
                 {error}
-            </p>
+            </Message>
+        );
+    } else if (products.length === 0) {
+        content = (
+            <Message title="No products yet">
+                New products will appear here as soon as they&apos;re added.
+            </Message>
+        );
+    } else {
+        content = (
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {products.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                ))}
+            </div>
         );
     }
 
     return (
-        <main className="mx-auto max-w-7xl px-6 py-10">
-            <h1 className="text-3xl font-bold text-slate-900">
-                Our Products
-            </h1>
+        <main className="page">
+            <div className="rings rounded-3xl bg-brand px-6 py-10 text-white sm:px-10 sm:py-14">
+                <PageHeader title="Products" inverted>
+                    Choose a plan and add it to your cart.
+                </PageHeader>
+            </div>
 
-            <p className="mt-2 text-slate-500">
-                Select a product and choose a subscription plan.
-            </p>
+            {content}
 
-            {products.length === 0 ? (
-                <p className="mt-10 text-slate-500">
-                    No products available.
-                </p>
-            ) : (
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {products.map((product) => (
-                        <ProductCard
-                            key={product.id}
-                            product={product}
-                        />
-                    ))}
-                </div>
+            {!loading && !error && (
+                <Pagination
+                    page={page}
+                    lastPage={lastPage}
+                    onChange={changePage}
+                />
             )}
-
-            <Pagination
-                page={page}
-                lastPage={lastPage}
-                onChange={changePage}
-            />
         </main>
     );
 }

@@ -1,74 +1,110 @@
 import { useState } from 'react';
 import { useCart } from '../context/CartContext';
+import { formatInterval, formatPrice } from '../lib/format';
+import Alert from './Alert';
 
-function formatPrice(amount, currency) {
-    return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency,
-    }).format(amount / 100);
-}
+const TILES = [
+    'bg-brand',
+    'bg-brand-dark',
+    'bg-sky-500',
+];
 
 export default function ProductCard({ product }) {
-    const { addToCart } = useCart();
+    const { items, addToCart } = useCart();
     const [error, setError] = useState(null);
+    const [imageFailed, setImageFailed] = useState(false);
+
+    const quantityInCart = (priceId) =>
+        items.find((item) => item.product_price_id === priceId)?.quantity ?? 0;
 
     return (
-        <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            {product.image_url ? (
+        <article className="panel flex flex-col p-2 transition-shadow hover:shadow-xl hover:shadow-brand-dark/10">
+            {product.image_url && !imageFailed ? (
                 <img
                     src={product.image_url}
-                    alt={product.name}
-                    className="h-48 w-full object-cover"
+                    alt=""
+                    loading="lazy"
+                    onError={() => setImageFailed(true)}
+                    className="h-36 w-full rounded-xl object-cover"
                 />
             ) : (
-                <div className="flex h-48 items-center justify-center bg-slate-100 text-5xl">
-                    📦
+                <div
+                    aria-hidden="true"
+                    className={`rings flex h-36 items-end rounded-xl p-4 ${
+                        TILES[product.id % TILES.length]
+                    }`}
+                >
+                    <span className="grid size-14 place-items-center rounded-2xl bg-white text-2xl font-bold text-brand-dark">
+                        {product.name.charAt(0).toUpperCase()}
+                    </span>
                 </div>
             )}
 
-            <div className="p-5">
-                <h2 className="text-xl font-bold text-slate-900">
+            <div className="flex flex-1 flex-col p-4">
+                <h2 className="text-lg font-semibold break-words">
                     {product.name}
                 </h2>
 
-                <p className="mt-2 min-h-12 text-sm text-slate-500">
-                    {product.description}
-                </p>
-
-                <div className="mt-4 space-y-3">
-                    {product.prices?.map((price) => (
-                        <div
-                            key={price.id}
-                            className="flex items-center justify-between gap-3"
-                        >
-                            <div>
-                                <p className="font-semibold">
-                                    {formatPrice(
-                                        price.amount,
-                                        price.currency
-                                    )}
-                                </p>
-
-                                <p className="text-xs text-slate-500">
-                                    {price.billing_interval}
-                                </p>
-                            </div>
-
-                            <button
-                                onClick={() => setError(addToCart(price, product))}
-                                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-                            >
-                                Add
-                            </button>
-                        </div>
-                    ))}
-                </div>
-
-                {error && (
-                    <p role="alert" className="mt-3 text-sm text-red-600">
-                        {error}
+                {product.description && (
+                    <p className="mt-1 text-sm text-muted">
+                        {product.description}
                     </p>
                 )}
+
+                <ul className="mt-auto pt-5">
+                    {product.prices?.map((price) => {
+                        const inCart = quantityInCart(price.id);
+
+                        return (
+                            <li
+                                key={price.id}
+                                className="flex items-center justify-between gap-3 border-t border-line py-3 last:pb-0"
+                            >
+                                <div>
+                                    <p className="text-xl font-bold tracking-tight tabular-nums">
+                                        {formatPrice(
+                                            price.amount,
+                                            price.currency
+                                        )}
+                                    </p>
+
+                                    <p className="text-sm text-muted">
+                                        {formatInterval(
+                                            price.billing_interval,
+                                            price.interval_count
+                                        )}
+                                    </p>
+                                </div>
+
+                                <div className="text-right">
+                                    <button
+                                        type="button"
+                                        aria-label={`Add ${product.name}, ${formatInterval(price.billing_interval, price.interval_count)}, to cart`}
+                                        onClick={() =>
+                                            setError(addToCart(price, product))
+                                        }
+                                        className="btn btn-primary"
+                                    >
+                                        Add to cart
+                                    </button>
+
+                                    <p
+                                        aria-live="polite"
+                                        className={
+                                            inCart
+                                                ? 'mt-1 text-xs font-semibold text-brand'
+                                                : 'sr-only'
+                                        }
+                                    >
+                                        {inCart ? `${inCart} in cart` : ''}
+                                    </p>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+
+                {error && <Alert className="mt-4">{error}</Alert>}
             </div>
         </article>
     );

@@ -16,6 +16,7 @@ import Products from './pages/Products';
 import Cart from './pages/Cart';
 import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
+import NotFound from './pages/NotFound';
 
 function CustomerLayout() {
     return (
@@ -27,6 +28,7 @@ function CustomerLayout() {
                 <Route path="/cart" element={<Cart />} />
                 <Route path="/orders" element={<Orders />} />
                 <Route path="/orders/:id" element={<OrderDetails />} />
+                <Route path="*" element={<NotFound />} />
             </Routes>
         </>
     );

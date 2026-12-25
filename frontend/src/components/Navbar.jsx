@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { clearCheckoutKey } from '../lib/checkout';
 import api from '../services/api';
+import Logo from './Logo';
 
 export default function Navbar() {
     const navigate = useNavigate();
@@ -25,38 +26,74 @@ export default function Navbar() {
         navigate('/login');
     };
 
+    const tabClass = ({ isActive }) =>
+        `flex min-h-10 flex-1 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors ${
+            isActive
+                ? 'bg-white text-brand shadow-sm'
+                : 'text-muted hover:text-ink'
+        }`;
+
     return (
-        <nav className="bg-white border-b border-slate-200">
-            <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between">
-                <Link
-                    to="/products"
-                    className="text-2xl font-bold text-blue-600"
-                >
-                    PayFlow
+        <header className="sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 px-4 sm:px-6">
+                <Link to="/products" className="py-3">
+                    <Logo />
                 </Link>
 
-                <div className="flex items-center gap-6">
-                    <Link to="/products" className="text-slate-700">
+                <nav
+                    aria-label="Main"
+                    className="order-last mb-3 flex w-full gap-1 rounded-xl bg-canvas p-1 ring-1 ring-line sm:order-none sm:my-3 sm:w-auto"
+                >
+                    <NavLink to="/products" className={tabClass}>
                         Products
-                    </Link>
+                    </NavLink>
 
-                    <Link to="/orders" className="text-slate-700">
+                    <NavLink to="/orders" className={tabClass}>
                         Orders
-                    </Link>
+                    </NavLink>
+                </nav>
 
-                    <Link to="/cart" className="font-semibold text-blue-600">
-                        Cart ({cartCount})
+                <div className="ml-auto flex items-center gap-1 sm:gap-3">
+                    <Link
+                        to="/cart"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold hover:bg-canvas"
+                    >
+                        <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="size-5"
+                        >
+                            <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6" />
+                            <circle cx="9.5" cy="20" r="1" />
+                            <circle cx="16.5" cy="20" r="1" />
+                        </svg>
+                        Cart
+                        <span
+                            className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-bold tabular-nums ${
+                                cartCount > 0
+                                    ? 'bg-brand text-white'
+                                    : 'bg-line text-muted'
+                            }`}
+                        >
+                            {cartCount}
+                        </span>
                     </Link>
 
                     <button
+                        type="button"
                         disabled={loggingOut}
                         onClick={logout}
-                        className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
+                        className="min-h-11 rounded-lg px-3 text-sm font-semibold text-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
                     >
-                        Logout
+                        {loggingOut ? 'Logging out...' : 'Log out'}
                     </button>
                 </div>
             </div>
-        </nav>
+        </header>
     );
 }

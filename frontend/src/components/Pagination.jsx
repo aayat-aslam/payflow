@@ -3,24 +3,21 @@ export default function Pagination({ page, lastPage, onChange }) {
         return null;
     }
 
-    const buttonClass =
-        'rounded-lg border bg-white px-4 py-2 text-sm disabled:opacity-50';
-
     return (
         <nav
             aria-label="Pagination"
-            className="mt-8 flex items-center justify-center gap-4"
+            className="mt-10 flex items-center justify-between gap-4 sm:justify-center"
         >
             <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => onChange(page - 1)}
-                className={buttonClass}
+                className="btn btn-secondary"
             >
                 Previous
             </button>
 
-            <span className="text-sm text-slate-600">
+            <span className="text-sm text-muted tabular-nums">
                 Page {page} of {lastPage}
             </span>
 
@@ -28,7 +25,7 @@ export default function Pagination({ page, lastPage, onChange }) {
                 type="button"
                 disabled={page >= lastPage}
                 onClick={() => onChange(page + 1)}
-                className={buttonClass}
+                className="btn btn-secondary"
             >
                 Next
             </button>

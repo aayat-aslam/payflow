@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { MAX_QUANTITY, useCart } from '../context/CartContext';
 import { clearCheckoutKey, getCheckoutKey } from '../lib/checkout';
+import { formatInterval, formatPrice } from '../lib/format';
 import api from '../services/api';
+import Alert from '../components/Alert';
+import Message from '../components/Message';
+import PageHeader from '../components/PageHeader';
 
-function formatPrice(amount, currency) {
-    return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency,
-    }).format(amount / 100);
-}
+const stepClass =
+    'size-11 text-lg font-semibold text-brand hover:bg-brand-soft rounded-xl disabled:opacity-40 disabled:hover:bg-transparent';
 
 export default function Cart() {
     const navigate = useNavigate();
@@ -19,16 +19,11 @@ export default function Cart() {
         updateQuantity,
         removeFromCart,
         clearCart,
+        estimatedTotal,
     } = useCart();
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
-
-    const total = items.reduce(
-        (sum, item) => sum + item.amount * item.quantity,
-        0
-    );
 
     const checkout = async () => {
         if (items.length === 0 || loading) {
@@ -37,7 +32,6 @@ export default function Cart() {
 
         setLoading(true);
         setError('');
-        setSuccess('');
 
         const orderItems = items.map((item) => ({
             product_price_id: item.product_price_id,
@@ -61,12 +55,8 @@ export default function Cart() {
 
             clearCheckoutKey();
 
-            setSuccess(
-                `Order ${order.order_number} created successfully.`
-            );
-
             navigate(`/orders/${order.id}`, {
-                state: { order },
+                state: { created: true },
             });
         } catch (err) {
             setError(
@@ -78,116 +68,169 @@ export default function Cart() {
         }
     };
 
+    if (items.length === 0) {
+        return (
+            <main className="page">
+                <PageHeader title="Cart" />
+
+                <Message
+                    title="Your cart is empty"
+                    action={
+                        <Link to="/products" className="btn btn-primary">
+                            Browse products
+                        </Link>
+                    }
+                >
+                    Add a plan and it will show up here.
+                </Message>
+            </main>
+        );
+    }
+
     return (
-        <main className="mx-auto max-w-5xl px-6 py-10">
-            <h1 className="text-3xl font-bold">Shopping Cart</h1>
+        <main className="page">
+            <PageHeader title="Cart">
+                Check your items, then place the order.
+            </PageHeader>
 
-            {error && (
-                <p className="mt-5 rounded-lg bg-red-50 p-4 text-red-700">
-                    {error}
-                </p>
-            )}
+            <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_22rem]">
+                <ul className="panel divide-y divide-line">
+                    {items.map((item) => (
+                        <li
+                            key={item.product_price_id}
+                            className="flex flex-wrap items-center justify-between gap-4 p-5"
+                        >
+                            <div className="min-w-0 flex-1 basis-48">
+                                <h2 className="font-semibold break-words">
+                                    {item.product_name}
+                                </h2>
 
-            {success && (
-                <p className="mt-5 text-green-700">{success}</p>
-            )}
+                                <p className="text-sm text-muted tabular-nums">
+                                    {formatPrice(item.amount, item.currency)}{' '}
+                                    {formatInterval(
+                                        item.billing_interval,
+                                        item.interval_count
+                                    )}
+                                </p>
+                            </div>
 
-            {items.length === 0 ? (
-                <div className="mt-10 rounded-xl bg-white p-8 text-center shadow-sm">
-                    <p>Your cart is empty.</p>
-                    <button
-                        onClick={() => navigate('/products')}
-                        className="mt-4 rounded-lg bg-blue-600 px-5 py-2 text-white"
-                    >
-                        Browse products
-                    </button>
-                </div>
-            ) : (
-                <>
-                    <div className="mt-8 space-y-4">
-                        {items.map((item) => (
-                            <div
-                                key={item.product_price_id}
-                                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-white p-5"
-                            >
-                                <div>
-                                    <h2 className="font-semibold">
-                                        {item.product_name}
-                                    </h2>
-
-                                    <p className="text-sm text-slate-500">
-                                        {formatPrice(
-                                            item.amount,
-                                            item.currency
-                                        )}
-                                    </p>
-                                </div>
-
-                                <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-4">
+                                <div className="flex items-center rounded-xl border border-slate-400">
                                     <button
+                                        type="button"
+                                        aria-label={`Decrease quantity of ${item.product_name}`}
+                                        disabled={
+                                            loading || item.quantity <= 1
+                                        }
                                         onClick={() =>
                                             updateQuantity(
                                                 item.product_price_id,
                                                 item.quantity - 1
                                             )
                                         }
-                                        className="rounded border px-3 py-1"
+                                        className={stepClass}
                                     >
-                                        -
+                                        −
                                     </button>
 
-                                    <span>{item.quantity}</span>
+                                    <span
+                                        aria-live="polite"
+                                        className="min-w-8 text-center font-semibold tabular-nums"
+                                    >
+                                        {item.quantity}
+                                    </span>
 
                                     <button
-                                        disabled={item.quantity >= MAX_QUANTITY}
+                                        type="button"
+                                        aria-label={`Increase quantity of ${item.product_name}`}
+                                        disabled={
+                                            loading ||
+                                            item.quantity >= MAX_QUANTITY
+                                        }
                                         onClick={() =>
                                             updateQuantity(
                                                 item.product_price_id,
                                                 item.quantity + 1
                                             )
                                         }
-                                        className="rounded border px-3 py-1 disabled:opacity-50"
+                                        className={stepClass}
                                     >
                                         +
                                     </button>
-
-                                    <button
-                                        onClick={() =>
-                                            removeFromCart(
-                                                item.product_price_id
-                                            )
-                                        }
-                                        className="text-red-600"
-                                    >
-                                        Remove
-                                    </button>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
 
-                    <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
-                        <div className="flex justify-between text-lg font-bold">
+                                <button
+                                    type="button"
+                                    aria-label={`Remove ${item.product_name}`}
+                                    disabled={loading}
+                                    onClick={() =>
+                                        removeFromCart(item.product_price_id)
+                                    }
+                                    className="min-h-11 text-sm font-semibold text-red-700 underline-offset-4 hover:underline disabled:opacity-50"
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+
+                <div className="lg:sticky lg:top-24">
+                    <section
+                        className="panel p-6 shadow-xl shadow-brand-dark/5"
+                        aria-labelledby="summary"
+                    >
+                        <h2 id="summary" className="text-lg font-bold">
+                            Order summary
+                        </h2>
+
+                        <ul className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+                            {items.map((item) => (
+                                <li
+                                    key={item.product_price_id}
+                                    className="flex justify-between gap-4 text-muted"
+                                >
+                                    <span className="min-w-0 break-words">
+                                        {item.quantity} × {item.product_name}
+                                    </span>
+
+                                    <span className="tabular-nums">
+                                        {formatPrice(
+                                            item.amount * item.quantity,
+                                            item.currency
+                                        )}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+
+                        <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-line pt-4 font-bold">
                             <span>Estimated total</span>
-                            <span>
-                                {formatPrice(total, items[0].currency)}
+                            <span className="text-3xl tracking-tight tabular-nums">
+                                {formatPrice(
+                                    estimatedTotal,
+                                    items[0].currency
+                                )}
                             </span>
                         </div>
 
-                        <p className="mt-2 text-xs text-slate-500">
-                            Final price is verified by the server during checkout.
+                        <p className="mt-1 text-sm text-muted">
+                            We confirm the final price when you order.
                         </p>
 
+                        {error && <Alert className="mt-4">{error}</Alert>}
+
                         <button
+                            type="button"
                             disabled={loading}
                             onClick={checkout}
-                            className="mt-6 w-full rounded-lg bg-blue-600 p-3 font-semibold text-white disabled:opacity-50"
+                            className="btn btn-primary mt-5 w-full"
                         >
-                            {loading ? 'Creating order...' : 'Create order'}
+                            {loading ? 'Placing order...' : 'Place order'}
                         </button>
-                    </div>
-                </>
-            )}
+                    </section>
+                </div>
+            </div>
         </main>
     );
 }

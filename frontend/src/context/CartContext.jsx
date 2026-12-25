@@ -60,6 +60,7 @@ export function CartProvider({ children }) {
                     amount: price.amount,
                     currency: price.currency,
                     billing_interval: price.billing_interval,
+                    interval_count: price.interval_count,
                     quantity: 1,
                 },
             ];
