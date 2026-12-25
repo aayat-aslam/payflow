@@ -1,0 +1,226 @@
+services:
+
+  # Laravel PHP-FPM
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: payflow_backend
+
+    restart: unless-stopped
+
+    working_dir: /var/www/html
+
+    volumes:
+      - ./backend:/var/www/html
+      - backend_vendor:/var/www/html/vendor
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      APP_ENV: local
+
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-payflow}
+      DB_USERNAME: ${POSTGRES_USER:-payflow}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-payflow_local_password}
+
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+
+      BROADCAST_CONNECTION: log
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      redis:
+        condition: service_healthy
+
+    networks:
+      - payflow_network
+
+
+  # Nginx
+  nginx:
+    image: nginx:alpine
+
+    container_name: payflow_nginx
+
+    restart: unless-stopped
+
+    ports:
+      - "${APP_PORT:-8080}:80"
+
+    volumes:
+      - ./backend:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+    depends_on:
+      - backend
+
+    networks:
+      - payflow_network
+
+
+  # React + Vite
+  frontend:
+    image: node:22-alpine
+
+    container_name: payflow_frontend
+
+    working_dir: /app
+
+    restart: unless-stopped
+
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+
+    ports:
+      - "${VITE_PORT:-5173}:5173"
+
+    networks:
+      - payflow_network
+
+
+  # PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+
+    container_name: payflow_postgres
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-payflow}
+      POSTGRES_USER: ${POSTGRES_USER:-payflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-git add .}
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U ${POSTGRES_USER:-payflow} -d ${POSTGRES_DB:-payflow}
+
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - payflow_network
+
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+
+    container_name: payflow_redis
+
+    restart: unless-stopped
+
+    command: redis-server --appendonly yes
+
+    volumes:
+      - redis_data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+    networks:
+      - payflow_network
+
+
+  # Laravel Queue Worker
+  queue:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: payflow_queue
+
+    restart: unless-stopped
+
+    working_dir: /var/www/html
+
+    command: php artisan queue:work redis --sleep=3 --tries=3 --timeout=90
+
+    volumes:
+      - ./backend:/var/www/html
+      - backend_vendor:/var/www/html/vendor
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-payflow}
+      DB_USERNAME: ${POSTGRES_USER:-payflow}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-payflow_local_password}
+
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+
+      QUEUE_CONNECTION: redis
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      redis:
+        condition: service_healthy
+
+    networks:
+      - payflow_network
+
+
+  # Database GUI
+  adminer:
+    image: adminer:latest
+
+    container_name: payflow_adminer
+
+    restart: unless-stopped
+
+    ports:
+      - "${ADMINER_PORT:-8081}:8080"
+
+    depends_on:
+      - postgres
+
+    networks:
+      - payflow_network
+
+
+volumes:
+
+  postgres_data:
+  redis_data:
+  backend_vendor:
+  frontend_node_modules:
+
+
+networks:
+
+  payflow_network:
+    driver: bridge
