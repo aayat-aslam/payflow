@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,15 +40,6 @@ Route::prefix('v1')->group(function () {
     Route::get('/products', [ProductController::class, 'index']);
     Route::get('/products/{slug}', [ProductController::class, 'show']);
 
-    // Administrator-only product management
-    Route::middleware('auth:api')->group(function () {
-        Route::post('/products', [ProductController::class, 'store']);
-        Route::put('/products/{product}', [ProductController::class, 'update'])
-            ->whereNumber('product');
-        Route::delete('/products/{product}', [ProductController::class, 'destroy'])
-            ->whereNumber('product');
-    });
-
     /*
     |--------------------------------------------------------------------------
     | Protected Routes
@@ -59,6 +51,23 @@ Route::prefix('v1')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
 
         Route::get('/me', [AuthController::class, 'me']);
+
+    });
+
+    Route::middleware('auth:api')->group(function () {
+
+        // Administrator-only product management
+        Route::post('/products', [ProductController::class, 'store']);
+        Route::put('/products/{product}', [ProductController::class, 'update'])
+            ->whereNumber('product');
+        Route::delete('/products/{product}', [ProductController::class, 'destroy'])
+            ->whereNumber('product');
+
+        // Customer orders
+        Route::get('/orders', [OrderController::class, 'index']);
+        Route::post('/orders', [OrderController::class, 'store']);
+        Route::get('/orders/{order}', [OrderController::class, 'show'])
+            ->whereNumber('order');
 
     });
 
