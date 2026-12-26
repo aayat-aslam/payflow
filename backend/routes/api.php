@@ -2,6 +2,10 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -34,6 +38,10 @@ Route::prefix('v1')->group(function () {
 
     });
 
+    // Public product endpoints
+    Route::get('/products', [ProductController::class, 'index']);
+    Route::get('/products/{slug}', [ProductController::class, 'show']);
+
     /*
     |--------------------------------------------------------------------------
     | Protected Routes
@@ -48,4 +56,61 @@ Route::prefix('v1')->group(function () {
 
     });
 
+    Route::middleware('auth:api')->group(function () {
+
+        // Administrator-only product management
+        Route::post('/products', [ProductController::class, 'store']);
+        Route::put('/products/{product}', [ProductController::class, 'update'])
+            ->whereNumber('product');
+        Route::delete('/products/{product}', [ProductController::class, 'destroy'])
+            ->whereNumber('product');
+
+        // Customer orders
+        Route::get('/orders', [OrderController::class, 'index']);
+        Route::post('/orders', [OrderController::class, 'store']);
+        Route::get('/orders/{order}', [OrderController::class, 'show'])
+            ->whereNumber('order');
+
+        Route::post(
+            '/orders/{order}/payments',
+            [PaymentController::class, 'store']
+        )->whereNumber('order');
+
+        Route::get(
+            '/orders/{order}/payments',
+            [PaymentController::class, 'index']
+        )->whereNumber('order');
+
+        Route::get(
+            '/payments/{payment}',
+            [PaymentController::class, 'show']
+        )->whereNumber('payment');
+
+        Route::post(
+            '/payments/{payment}/sync',
+            [PaymentController::class, 'sync']
+        )->whereNumber('payment')->middleware('throttle:60,1');
+
+        Route::get(
+            '/payments/{payment}/checkout',
+            [PaymentController::class, 'checkout']
+        )->whereNumber('payment');
+
+    });
+
+});
+
+/*
+|--------------------------------------------------------------------------
+| Payment Provider Webhooks
+|--------------------------------------------------------------------------
+|
+| Not versioned: these URLs are registered with Stripe and Razorpay.
+| Requests are authenticated by signature, not by a user token.
+|
+*/
+
+Route::prefix('webhooks')->middleware('throttle:120,1')->group(function () {
+    Route::post('/stripe', [WebhookController::class, 'stripe']);
+    Route::post('/razorpay', [WebhookController::class, 'razorpay']);
 });

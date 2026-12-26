@@ -14,6 +14,10 @@ return Application::configure(
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withBroadcasting(
+        __DIR__.'/../routes/channels.php',
+        ['prefix' => 'api/v1', 'middleware' => ['api', 'auth:api']],
+    )
     ->withMiddleware(function (Middleware $middleware): void {
         // API clients get a 401 instead of a redirect to a login page.
         $middleware->redirectGuestsTo(
