@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\WebhookEvent;
+use App\Services\Payments\RefundService;
 use App\Services\Payments\Webhooks\PaymentStateTransitionService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -30,10 +31,11 @@ class ProcessWebhookEvent implements ShouldQueue
     ) {}
 
     public function handle(
-        PaymentStateTransitionService $transitionService
+        PaymentStateTransitionService $transitionService,
+        RefundService $refundService
     ): void {
 
-        DB::transaction(function () use ($transitionService) {
+        DB::transaction(function () use ($transitionService, $refundService) {
 
             $event = WebhookEvent::query()
                 ->lockForUpdate()
@@ -48,11 +50,15 @@ class ProcessWebhookEvent implements ShouldQueue
             $event->status = WebhookEvent::STATUS_PROCESSING;
             $event->save();
 
-            $transitionService->apply(
-                $event->gateway,
-                $event->event_type,
-                $event->payload
-            );
+            if (str_starts_with($event->event_type, 'refund.')) {
+                $refundService->applyEvent($event->gateway, $event->payload);
+            } else {
+                $transitionService->apply(
+                    $event->gateway,
+                    $event->event_type,
+                    $event->payload
+                );
+            }
 
             $event->status = WebhookEvent::STATUS_PROCESSED;
             $event->processed_at = now();

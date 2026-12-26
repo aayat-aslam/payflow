@@ -90,6 +90,15 @@ class AuthController extends Controller
             ], 401);
         }
 
+        if (Auth::guard('api')->user()->blocked_at !== null) {
+            Auth::guard('api')->logout();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'This account is blocked. Please contact support.',
+            ], 403);
+        }
+
         return $this->respondWithToken(
             $token,
             200,

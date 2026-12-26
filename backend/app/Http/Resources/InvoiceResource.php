@@ -25,6 +25,7 @@ class InvoiceResource extends JsonResource
             'subtotal_amount' => $this->subtotal_amount,
             'tax_amount' => $this->tax_amount,
             'total_amount' => $this->total_amount,
+            'refunded_amount' => $payment->refunded_amount,
             'currency' => $this->currency,
 
             'customer' => $this->whenLoaded('user', fn () => [

@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Services\Payments\RefundService;
 use App\Services\Payments\Webhooks\PaymentStateTransitionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,8 @@ class PaymentStateTransitionTest extends TestCase
         app(ProcessWebhookEvent::class, [
             'webhookEventId' => $event->id,
         ])->handle(
-            app(PaymentStateTransitionService::class)
+            app(PaymentStateTransitionService::class),
+            app(RefundService::class)
         );
 
         $this->payment->refresh();
@@ -116,7 +118,8 @@ class PaymentStateTransitionTest extends TestCase
         app(ProcessWebhookEvent::class, [
             'webhookEventId' => $event->id,
         ])->handle(
-            app(PaymentStateTransitionService::class)
+            app(PaymentStateTransitionService::class),
+            app(RefundService::class)
         );
 
         $this->payment->refresh();
@@ -160,7 +163,8 @@ class PaymentStateTransitionTest extends TestCase
         app(ProcessWebhookEvent::class, [
             'webhookEventId' => $event->id,
         ])->handle(
-            app(PaymentStateTransitionService::class)
+            app(PaymentStateTransitionService::class),
+            app(RefundService::class)
         );
 
         $this->payment->refresh();
@@ -191,7 +195,8 @@ class PaymentStateTransitionTest extends TestCase
             app(ProcessWebhookEvent::class, [
                 'webhookEventId' => $event->id,
             ])->handle(
-                app(PaymentStateTransitionService::class)
+                app(PaymentStateTransitionService::class),
+                app(RefundService::class)
             );
 
             $this->fail('Expected payment amount mismatch exception.');
@@ -290,7 +295,7 @@ class PaymentStateTransitionTest extends TestCase
             'data' => ['object' => ['id' => 'cus_001']],
         ]);
 
-        (new ProcessWebhookEvent($event->id))->handle($this->transitions());
+        (new ProcessWebhookEvent($event->id))->handle($this->transitions(), app(RefundService::class));
 
         $this->assertSame('processed', $event->fresh()->status);
         $this->assertSame('pending', $this->payment->fresh()->status);

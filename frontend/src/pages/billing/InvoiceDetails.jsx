@@ -11,7 +11,12 @@ import {
 } from '../../lib/format';
 import api from '../../services/api';
 
-export default function InvoiceDetails() {
+/** Used by customers and, with other URLs, by administrators. */
+export default function InvoiceDetails({
+    apiPath = '/invoices',
+    listPath = '/billing/invoices',
+    className = 'page',
+}) {
     const { id } = useParams();
 
     const [invoice, setInvoice] = useState(null);
@@ -20,7 +25,7 @@ export default function InvoiceDetails() {
     useEffect(() => {
         let active = true;
 
-        api.get(`/invoices/${id}`)
+        api.get(`${apiPath}/${id}`)
             .then((response) => {
                 if (active) {
                     setInvoice(response.data.data);
@@ -39,17 +44,17 @@ export default function InvoiceDetails() {
         return () => {
             active = false;
         };
-    }, [id]);
+    }, [apiPath, id]);
 
     if (error) {
         return (
-            <main className="page">
+            <main className={className}>
                 <PageHeader title="Invoice" />
 
                 <Message
                     title="Invoice not available"
                     action={
-                        <Link to="/billing/invoices" className="btn btn-primary">
+                        <Link to={listPath} className="btn btn-primary">
                             Back to invoices
                         </Link>
                     }
@@ -62,7 +67,7 @@ export default function InvoiceDetails() {
 
     if (!invoice) {
         return (
-            <main className="page">
+            <main className={className}>
                 <div
                     role="status"
                     aria-label="Loading invoice"
@@ -75,13 +80,13 @@ export default function InvoiceDetails() {
     const price = (amount) => formatPrice(amount, invoice.currency);
 
     return (
-        <main className="page print:p-0">
+        <main className={`${className} print:p-0`}>
             {/* Browsers use the title as the PDF file name. */}
             <title>{`${invoice.invoice_number} | PayFlow`}</title>
 
             <div className="mx-auto max-w-3xl">
                 <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-                    <Link to="/billing/invoices" className="link text-sm">
+                    <Link to={listPath} className="link text-sm">
                         Back to invoices
                     </Link>
 
@@ -192,6 +197,12 @@ export default function InvoiceDetails() {
                             <dt>Total</dt>
                             <dd>{price(invoice.total_amount)}</dd>
                         </div>
+                        {invoice.refunded_amount > 0 && (
+                            <div className="flex justify-between text-muted">
+                                <dt>Refunded</dt>
+                                <dd>-{price(invoice.refunded_amount)}</dd>
+                            </div>
+                        )}
                     </dl>
 
                     <p className="mt-8 text-sm break-all text-muted">

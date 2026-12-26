@@ -4,11 +4,14 @@ namespace App\Services\Payments\Gateways;
 
 use App\Contracts\Payments\PaymentGatewayInterface;
 use App\DTOs\Payments\GatewayPaymentResult;
+use App\DTOs\Payments\GatewayRefundResult;
 use App\Exceptions\Payments\PaymentGatewayException;
 use App\Exceptions\Payments\PaymentNotCreatedException;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Refund;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -134,5 +137,99 @@ class RazorpayGateway implements PaymentGatewayInterface
     {
         // Razorpay has no way to cancel an order.
         return null;
+    }
+
+    public function refund(Refund $refund): GatewayRefundResult
+    {
+        $payment = $refund->payment;
+
+        try {
+            $response = $this->client()
+                // Sending the same refund twice pays it out once.
+                ->withHeaders(['X-Refund-Idempotency' => $refund->refund_reference])
+                ->post("/payments/{$payment->gateway_payment_id}/refund", [
+                    'amount' => $refund->amount,
+                    'speed' => 'normal',
+                    'notes' => ['refund_reference' => $refund->refund_reference],
+                ]);
+        } catch (ConnectionException $exception) {
+            throw new PaymentGatewayException('Unable to connect to Razorpay.', previous: $exception);
+        }
+
+        // Refused, so no money moved. For any other error the refund may exist.
+        if ($response->clientError() && ! in_array($response->status(), [408, 409], true)) {
+            Log::error('Razorpay refund was refused.', [
+                'refund_reference' => $refund->refund_reference,
+                'status' => $response->status(),
+                'error' => $response->json('error'),
+            ]);
+
+            return new GatewayRefundResult(
+                status: Refund::STATUS_FAILED,
+                failureMessage: $response->json('error.description')
+                    ?? 'Razorpay refused the refund.',
+            );
+        }
+
+        if (! $response->successful() || empty($response->json('id'))) {
+            throw new PaymentGatewayException('Razorpay did not confirm the refund.');
+        }
+
+        return $this->toRefundResult($response->json());
+    }
+
+    public function findRefund(Refund $refund): ?GatewayRefundResult
+    {
+        $refunds = $this->client()
+            ->get("/payments/{$refund->payment->gateway_payment_id}/refunds", ['count' => 100])
+            ->throw()
+            ->json('items', []);
+
+        $match = collect($refunds)->first(fn (array $item) => $refund->gateway_refund_id
+            ? $item['id'] === $refund->gateway_refund_id
+            : ($item['notes']['refund_reference'] ?? null) === $refund->refund_reference);
+
+        return $match ? $this->toRefundResult($match) : null;
+    }
+
+    public function parseRefundEvent(array $payload): ?GatewayRefundResult
+    {
+        $refund = $payload['payload']['refund']['entity'] ?? null;
+
+        // Razorpay returns uncaptured payments by itself. Those were never paid.
+        if (empty($refund['id']) || ($payload['payload']['payment']['entity']['captured'] ?? null) === false) {
+            return null;
+        }
+
+        return $this->toRefundResult($refund);
+    }
+
+    private function toRefundResult(array $refund): GatewayRefundResult
+    {
+        return new GatewayRefundResult(
+            status: match ($refund['status'] ?? null) {
+                'processed' => Refund::STATUS_SUCCEEDED,
+                'failed' => Refund::STATUS_FAILED,
+                default => Refund::STATUS_PENDING,
+            },
+            gatewayRefundId: $refund['id'],
+            gatewayPaymentId: $refund['payment_id'] ?? null,
+            reference: $refund['notes']['refund_reference'] ?? null,
+            amount: $refund['amount'] ?? null,
+            currency: $refund['currency'] ?? null,
+            failureMessage: ($refund['status'] ?? null) === 'failed' ? 'Razorpay could not complete the refund.' : null,
+        );
+    }
+
+    private function client(): PendingRequest
+    {
+        return Http::withBasicAuth(
+            (string) config('payments.gateways.razorpay.key_id'),
+            (string) config('payments.gateways.razorpay.key_secret')
+        )
+            ->baseUrl(rtrim(config('payments.gateways.razorpay.api_url'), '/'))
+            ->acceptJson()
+            ->timeout(config('payments.http.timeout', 15))
+            ->connectTimeout(config('payments.http.connect_timeout', 5));
     }
 }

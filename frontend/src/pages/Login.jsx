@@ -5,6 +5,16 @@ import AuthLayout from '../components/AuthLayout';
 import Field from '../components/Field';
 import api from '../services/api';
 
+async function getHomePage() {
+    try {
+        const response = await api.get('/auth/me');
+
+        return response.data.data.user.is_admin ? '/admin' : '/products';
+    } catch {
+        return '/products';
+    }
+}
+
 export default function Login() {
     const navigate = useNavigate();
 
@@ -29,7 +39,7 @@ export default function Login() {
 
             localStorage.setItem('access_token', token);
 
-            navigate('/products');
+            navigate(await getHomePage());
         } catch (err) {
             setError(
                 err.response?.data?.message || 'Unable to log in.'

@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Payment extends Model
 {
@@ -41,6 +44,10 @@ class Payment extends Model
     /** Reopening the checkout starts this again. */
     public const CHECKOUT_MINUTES = 30;
 
+    protected $attributes = [
+        'refunded_amount' => 0,
+    ];
+
     protected $fillable = [
         'order_id',
         'user_id',
@@ -50,6 +57,7 @@ class Payment extends Model
         'gateway_payment_id',
         'idempotency_key',
         'amount',
+        'refunded_amount',
         'currency',
         'status',
         'payment_method',
@@ -73,6 +81,7 @@ class Payment extends Model
     {
         return [
             'amount' => 'integer',
+            'refunded_amount' => 'integer',
             'gateway_response' => 'array',
 
             // Automatically encrypted and decrypted by Laravel.
@@ -99,6 +108,42 @@ class Payment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Payments matching a reference, provider ID, order number or customer.
+     */
+    #[Scope]
+    protected function search(Builder $query, string $text): void
+    {
+        $pattern = '%'.addcslashes($text, '%_\\').'%';
+
+        $query->where(fn (Builder $query) => $query
+            ->whereLike('payment_reference', $pattern)
+            ->orWhereLike('gateway_order_id', $pattern)
+            ->orWhereLike('gateway_payment_id', $pattern)
+            ->orWhereHas('order', fn ($query) => $query->whereLike('order_number', $pattern))
+            ->orWhereHas('user', fn ($query) => $query->search($text)));
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    /**
+     * What can still be refunded. Pending refunds count as refunded, because
+     * they may still go through.
+     */
+    public function refundableAmount(): int
+    {
+        if (! $this->hasBeenPaid()) {
+            return 0;
+        }
+
+        return max(0, $this->amount - (int) $this->refunds
+            ->where('status', '!=', Refund::STATUS_FAILED)
+            ->sum('amount'));
     }
 
     public function isSuccessful(): bool

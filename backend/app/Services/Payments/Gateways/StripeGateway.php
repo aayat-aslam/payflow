@@ -4,11 +4,14 @@ namespace App\Services\Payments\Gateways;
 
 use App\Contracts\Payments\PaymentGatewayInterface;
 use App\DTOs\Payments\GatewayPaymentResult;
+use App\DTOs\Payments\GatewayRefundResult;
 use App\Exceptions\Payments\PaymentGatewayException;
 use App\Exceptions\Payments\PaymentNotCreatedException;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Refund;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
@@ -143,5 +146,92 @@ class StripeGateway implements PaymentGatewayInterface
         return ($intent['status'] ?? null) === 'canceled'
             ? ['payment_intent.canceled', ['data' => ['object' => $intent]]]
             : null;
+    }
+
+    public function refund(Refund $refund): GatewayRefundResult
+    {
+        try {
+            $response = $this->client()
+                ->asForm()
+                // Sending the same refund twice pays it out once.
+                ->withHeaders(['Idempotency-Key' => $refund->refund_reference])
+                ->post('/refunds', [
+                    'payment_intent' => $refund->payment->gateway_order_id,
+                    'amount' => (string) $refund->amount,
+                    'metadata' => ['refund_reference' => $refund->refund_reference],
+                ]);
+        } catch (ConnectionException $exception) {
+            throw new PaymentGatewayException('Unable to connect to Stripe.', previous: $exception);
+        }
+
+        // Refused, so no money moved. For any other error the refund may exist.
+        if ($response->clientError() && ! in_array($response->status(), [408, 409], true)) {
+            Log::error('Stripe refund was refused.', [
+                'refund_reference' => $refund->refund_reference,
+                'status' => $response->status(),
+                'error' => $response->json('error'),
+            ]);
+
+            return new GatewayRefundResult(
+                status: Refund::STATUS_FAILED,
+                failureMessage: $response->json('error.message')
+                    ?? 'Stripe refused the refund.',
+            );
+        }
+
+        if (! $response->successful() || empty($response->json('id'))) {
+            throw new PaymentGatewayException('Stripe did not confirm the refund.');
+        }
+
+        return $this->toRefundResult($response->json());
+    }
+
+    public function findRefund(Refund $refund): ?GatewayRefundResult
+    {
+        $refunds = $this->client()
+            ->get('/refunds', ['payment_intent' => $refund->payment->gateway_order_id, 'limit' => 100])
+            ->throw()
+            ->json('data', []);
+
+        $match = collect($refunds)->first(fn (array $item) => $refund->gateway_refund_id
+            ? $item['id'] === $refund->gateway_refund_id
+            : ($item['metadata']['refund_reference'] ?? null) === $refund->refund_reference);
+
+        return $match ? $this->toRefundResult($match) : null;
+    }
+
+    public function parseRefundEvent(array $payload): ?GatewayRefundResult
+    {
+        $refund = $payload['data']['object'] ?? null;
+
+        return empty($refund['id']) ? null : $this->toRefundResult($refund);
+    }
+
+    private function toRefundResult(array $refund): GatewayRefundResult
+    {
+        $reason = $refund['failure_reason'] ?? null;
+
+        return new GatewayRefundResult(
+            status: match ($refund['status'] ?? null) {
+                'succeeded' => Refund::STATUS_SUCCEEDED,
+                'failed', 'canceled', 'cancelled' => Refund::STATUS_FAILED,
+                default => Refund::STATUS_PENDING,
+            },
+            gatewayRefundId: $refund['id'],
+            gatewayPaymentId: $refund['payment_intent'] ?? null,
+            reference: $refund['metadata']['refund_reference'] ?? null,
+            amount: $refund['amount'] ?? null,
+            currency: $refund['currency'] ?? null,
+            failureMessage: $reason ? 'Stripe: '.str_replace('_', ' ', $reason).'.' : null,
+        );
+    }
+
+    private function client(): PendingRequest
+    {
+        return Http::withToken((string) config('payments.gateways.stripe.secret_key'))
+            ->baseUrl(rtrim(config('payments.gateways.stripe.api_url'), '/'))
+            ->acceptJson()
+            ->timeout(config('payments.http.timeout', 15))
+            ->connectTimeout(config('payments.http.connect_timeout', 5));
     }
 }

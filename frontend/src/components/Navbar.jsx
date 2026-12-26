@@ -1,30 +1,13 @@
-import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { clearCheckoutKey } from '../lib/checkout';
-import api from '../services/api';
+import useCurrentUser from '../hooks/useCurrentUser';
+import useLogout from '../hooks/useLogout';
 import Logo from './Logo';
 
 export default function Navbar() {
-    const navigate = useNavigate();
-    const { cartCount, clearCart } = useCart();
-    const [loggingOut, setLoggingOut] = useState(false);
-
-    const logout = async () => {
-        setLoggingOut(true);
-
-        try {
-            // Revoke the token on the server.
-            await api.post('/auth/logout');
-        } catch {
-            // Log out locally even if the server can't be reached.
-        }
-
-        localStorage.removeItem('access_token');
-        clearCheckoutKey();
-        clearCart();
-        navigate('/login');
-    };
+    const { cartCount } = useCart();
+    const { logout, loggingOut } = useLogout();
+    const { user } = useCurrentUser();
 
     const tabClass = ({ isActive }) =>
         `flex min-h-10 flex-auto items-center justify-center rounded-lg px-1 text-[13px] font-semibold min-[360px]:px-2 sm:text-sm md:px-3 lg:px-4 transition-colors ${
@@ -35,6 +18,18 @@ export default function Navbar() {
 
     return (
         <header className="sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur print:hidden">
+            {user?.is_admin && (
+                <div className="bg-brand-dark px-4 text-center text-sm text-white">
+                    You&apos;re viewing the store.{' '}
+                    <Link
+                        to="/admin"
+                        className="inline-flex min-h-9 items-center font-semibold underline underline-offset-4"
+                    >
+                        Open admin dashboard
+                    </Link>
+                </div>
+            )}
+
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 lg:gap-x-8 sm:px-6">
                 <Link to="/products" className="py-3">
                     <Logo />
