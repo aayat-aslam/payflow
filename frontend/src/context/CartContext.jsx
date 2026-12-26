@@ -26,7 +26,7 @@ export function CartProvider({ children }) {
     }, [items]);
 
     // Returns an error message, or null when the item was added.
-    const addToCart = useCallback((price, product) => {
+    const addToCart = useCallback((price, product, quantity = 1) => {
         if (items.some((item) => item.currency !== price.currency)) {
             return `Your cart is in ${items[0].currency}. Complete or empty it before adding ${price.currency} items.`;
         }
@@ -47,7 +47,13 @@ export function CartProvider({ children }) {
             if (existing) {
                 return current.map((item) =>
                     item.product_price_id === price.id
-                        ? { ...item, quantity: item.quantity + 1 }
+                        ? {
+                              ...item,
+                              quantity: Math.min(
+                                  item.quantity + quantity,
+                                  MAX_QUANTITY
+                              ),
+                          }
                         : item
                 );
             }
@@ -61,7 +67,7 @@ export function CartProvider({ children }) {
                     currency: price.currency,
                     billing_interval: price.billing_interval,
                     interval_count: price.interval_count,
-                    quantity: 1,
+                    quantity,
                 },
             ];
         });

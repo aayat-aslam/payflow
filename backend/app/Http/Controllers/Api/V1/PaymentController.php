@@ -14,6 +14,7 @@ use App\Services\Payments\PaymentService;
 use App\Services\Payments\PaymentSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -130,6 +131,21 @@ class PaymentController extends Controller
             ->paginate(10);
 
         return PaymentResource::collection($payments);
+    }
+
+    /**
+     * List all of the authenticated user's payments, newest first.
+     */
+    public function history(Request $request): AnonymousResourceCollection
+    {
+        return PaymentResource::collection(
+            Payment::query()
+                ->where('user_id', $request->user()->id)
+                ->with('order')
+                ->latest()
+                ->latest('id')
+                ->paginate(10)
+        );
     }
 
     /**

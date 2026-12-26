@@ -27,6 +27,13 @@ class Payment extends Model
     /** The provider refused to start the payment. */
     public const FAILURE_NOT_CREATED = 'gateway_not_created';
 
+    /** Paid, including payments refunded later. */
+    public const PAID_STATUSES = [
+        self::STATUS_SUCCEEDED,
+        self::STATUS_PARTIALLY_REFUNDED,
+        self::STATUS_REFUNDED,
+    ];
+
     public const CHECKOUT_ACTIVE = 'active';
 
     public const CHECKOUT_EXPIRED = 'expired';
@@ -106,11 +113,7 @@ class Payment extends Model
     {
         return in_array(
             $this->status,
-            [
-                self::STATUS_SUCCEEDED,
-                self::STATUS_PARTIALLY_REFUNDED,
-                self::STATUS_REFUNDED,
-            ],
+            self::PAID_STATUSES,
             true
         );
     }

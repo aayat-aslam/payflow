@@ -27,22 +27,22 @@ export default function Navbar() {
     };
 
     const tabClass = ({ isActive }) =>
-        `flex min-h-10 flex-1 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors ${
+        `flex min-h-10 flex-auto items-center justify-center rounded-lg px-1 text-[13px] font-semibold min-[360px]:px-2 sm:text-sm md:px-3 lg:px-4 transition-colors ${
             isActive
                 ? 'bg-white text-brand shadow-sm'
                 : 'text-muted hover:text-ink'
         }`;
 
     return (
-        <header className="sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 px-4 sm:px-6">
+        <header className="sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur print:hidden">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 lg:gap-x-8 sm:px-6">
                 <Link to="/products" className="py-3">
                     <Logo />
                 </Link>
 
                 <nav
                     aria-label="Main"
-                    className="order-last mb-3 flex w-full gap-1 rounded-xl bg-canvas p-1 ring-1 ring-line sm:order-none sm:my-3 sm:w-auto"
+                    className="order-last mb-3 flex w-full gap-1 rounded-xl bg-canvas p-1 ring-1 ring-line md:order-none md:my-3 md:w-auto"
                 >
                     <NavLink to="/products" className={tabClass}>
                         Products
@@ -50,6 +50,14 @@ export default function Navbar() {
 
                     <NavLink to="/orders" className={tabClass}>
                         Orders
+                    </NavLink>
+
+                    <NavLink to="/subscriptions" className={tabClass}>
+                        Subscriptions
+                    </NavLink>
+
+                    <NavLink to="/billing" className={tabClass}>
+                        Billing
                     </NavLink>
                 </nav>
 
@@ -72,7 +80,7 @@ export default function Navbar() {
                             <circle cx="9.5" cy="20" r="1" />
                             <circle cx="16.5" cy="20" r="1" />
                         </svg>
-                        Cart
+                        <span className="max-[359px]:sr-only">Cart</span>
                         <span
                             className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-bold tabular-nums ${
                                 cartCount > 0

@@ -14,6 +14,8 @@ class PaymentResource extends JsonResource
 
             'order_id' => $this->order_id,
 
+            'order_number' => $this->whenLoaded('order', fn () => $this->order->order_number),
+
             'payment_reference' => $this->payment_reference,
 
             'gateway' => $this->gateway,

@@ -4,6 +4,7 @@ import Alert from '../components/Alert';
 import Message from '../components/Message';
 import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
+import PaymentModal from '../components/payments/PaymentModal';
 import { formatDateTime, formatPrice } from '../lib/format';
 import { refreshPayment } from '../lib/refreshPayment';
 import api from '../services/api';
@@ -17,6 +18,7 @@ export default function OrderDetails() {
     const [error, setError] = useState('');
     const [refreshing, setRefreshing] = useState(false);
     const [notice, setNotice] = useState(null);
+    const [paying, setPaying] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -203,12 +205,13 @@ export default function OrderDetails() {
 
                         {order.status === 'pending_payment' && (
                             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                                <Link
-                                    to={`/checkout/${order.id}`}
+                                <button
+                                    type="button"
+                                    onClick={() => setPaying(true)}
                                     className="btn btn-primary min-h-12"
                                 >
                                     Pay now
-                                </Link>
+                                </button>
 
                                 <button
                                     type="button"
@@ -225,6 +228,13 @@ export default function OrderDetails() {
                     </div>
                 </article>
             </div>
+
+            {paying && order.status === 'pending_payment' && (
+                <PaymentModal
+                    order={order}
+                    onClose={() => setPaying(false)}
+                />
+            )}
         </main>
     );
 }
