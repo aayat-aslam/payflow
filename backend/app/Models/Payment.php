@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
+    use HasFactory;
+
     public const STATUS_INITIATED = 'initiated';
 
     public const STATUS_PENDING = 'pending';
@@ -20,6 +23,9 @@ class Payment extends Model
     public const STATUS_PARTIALLY_REFUNDED = 'partially_refunded';
 
     public const STATUS_REFUNDED = 'refunded';
+
+    /** The provider refused to start the payment. */
+    public const FAILURE_NOT_CREATED = 'gateway_not_created';
 
     protected $fillable = [
         'order_id',
@@ -41,6 +47,8 @@ class Payment extends Model
         'paid_at',
         'failed_at',
         'cancelled_at',
+        'attempt_number',
+        'retry_allowed_at',
     ];
 
     protected function casts(): array
@@ -56,6 +64,8 @@ class Payment extends Model
             'paid_at' => 'datetime',
             'failed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'attempt_number' => 'integer',
+            'retry_allowed_at' => 'datetime',
         ];
     }
 
@@ -98,6 +108,24 @@ class Payment extends Model
                 self::STATUS_INITIATED,
                 self::STATUS_PENDING,
             ],
+            true
+        );
+    }
+
+    public function canRetry(): bool
+    {
+        return in_array(
+            $this->status,
+            ['failed', 'cancelled'],
+            true
+        );
+    }
+
+    public function isTerminal(): bool
+    {
+        return in_array(
+            $this->status,
+            ['succeeded', 'failed', 'cancelled'],
             true
         );
     }

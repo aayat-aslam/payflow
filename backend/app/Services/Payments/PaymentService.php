@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 class PaymentService
 {
     public function __construct(
-        private readonly PaymentGatewayManager $gatewayManager
+        private readonly PaymentGatewayManager $gatewayManager,
+        private readonly PaymentRetryPolicy $retryPolicy
     ) {}
 
     /**
@@ -115,6 +116,9 @@ class PaymentService
                     );
                 }
 
+                // Limits attempts for every new payment, not only retries.
+                $attemptNumber = $this->retryPolicy->validate($order);
+
                 /*
                  * STEP 5:
                  * Create the local payment attempt.
@@ -130,6 +134,8 @@ class PaymentService
                         strtoupper(Str::uuid()->toString()),
 
                     'gateway' => $gatewayName,
+
+                    'attempt_number' => $attemptNumber,
 
                     'idempotency_key' => $idempotencyKey,
 
@@ -339,7 +345,7 @@ class PaymentService
 
             $lockedPayment->update([
                 'status' => Payment::STATUS_FAILED,
-                'failure_code' => 'gateway_not_created',
+                'failure_code' => Payment::FAILURE_NOT_CREATED,
                 'failure_message' => $exception->getMessage(),
                 'failed_at' => now(),
             ]);

@@ -59,3 +59,20 @@ export async function getOpenPayment(orderId) {
 
     return checkout.data.data;
 }
+
+/**
+ * Start a new payment after an earlier one failed or was cancelled.
+ */
+export async function retryPayment(orderId, gateway, idempotencyKey) {
+    const response = await api.post(
+        `/orders/${orderId}/payments/retry`,
+        { gateway },
+        {
+            headers: { 'Idempotency-Key': idempotencyKey },
+            // The server waits up to 15 seconds for the payment provider.
+            timeout: 30000,
+        }
+    );
+
+    return response.data.data;
+}

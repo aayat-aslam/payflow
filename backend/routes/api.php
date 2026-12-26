@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\PaymentRetryController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\OrderController;
@@ -95,6 +96,11 @@ Route::prefix('v1')->group(function () {
             '/payments/{payment}/checkout',
             [PaymentController::class, 'checkout']
         )->whereNumber('payment');
+
+        Route::post(
+            '/orders/{orderId}/payments/retry',
+            [PaymentRetryController::class, 'store']
+        )->whereNumber('orderId');
 
     });
 

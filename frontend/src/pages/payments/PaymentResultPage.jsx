@@ -4,6 +4,7 @@ import { syncPayment } from '../../api/paymentApi';
 import Alert from '../../components/Alert';
 import Message from '../../components/Message';
 import PageHeader from '../../components/PageHeader';
+import PaymentRetryButton from '../../components/payments/PaymentRetryButton';
 import usePaymentRealtime from '../../hooks/usePaymentRealtime';
 import { formatPrice } from '../../lib/format';
 import {
@@ -216,12 +217,10 @@ export default function PaymentResultPage() {
                     )}
 
                     {closed && (
-                        <Link
-                            to={`/checkout/${payment.order_id}`}
-                            className="btn btn-primary min-h-12 w-full"
-                        >
-                            Try again
-                        </Link>
+                        <PaymentRetryButton
+                            orderId={payment.order_id}
+                            gateway={payment.gateway}
+                        />
                     )}
 
                     <Link
