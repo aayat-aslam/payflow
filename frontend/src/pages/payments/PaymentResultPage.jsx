@@ -14,6 +14,17 @@ import {
 
 const MAX_POLL_TIME = 180000;
 
+function getDelay(elapsed, live) {
+    // Without a webhook there is no live update, so the first checks stay
+    // frequent even when connected.
+    if (live && elapsed > 15000) {
+        return 15000;
+    }
+
+    // Check less often the longer it takes.
+    return Math.min(10000, 2500 + elapsed / 20);
+}
+
 function getContent(payment) {
     if (isPaymentSuccessful(payment)) {
         return ['Payment successful', 'Thank you. Your order is complete.'];
@@ -47,8 +58,30 @@ export default function PaymentResultPage() {
         setAttempt((current) => current + 1);
     }, []);
 
+    const successful = isPaymentSuccessful(payment);
+    const closed = isPaymentClosed(payment);
+    const finished = successful || closed || notFound;
+
     // Check at once instead of waiting for the next scheduled check.
-    usePaymentRealtime(paymentId, checkAgain);
+    const live = usePaymentRealtime(finished ? null : paymentId, checkAgain);
+
+    // Browsers slow down timers in hidden tabs, so check when it is shown.
+    useEffect(() => {
+        if (finished) {
+            return;
+        }
+
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                checkAgain();
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        return () =>
+            document.removeEventListener('visibilitychange', handleVisibility);
+    }, [finished, checkAgain]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -56,7 +89,7 @@ export default function PaymentResultPage() {
         let timer = null;
 
         async function poll() {
-            let finished = false;
+            let done = false;
 
             try {
                 const result = await syncPayment(paymentId, controller.signal);
@@ -64,7 +97,7 @@ export default function PaymentResultPage() {
                 setPayment(result);
                 setError('');
 
-                finished =
+                done =
                     isPaymentSuccessful(result) || isPaymentClosed(result);
             } catch (err) {
                 if (controller.signal.aborted) {
@@ -81,13 +114,12 @@ export default function PaymentResultPage() {
 
             const elapsed = Date.now() - startedAt;
 
-            if (finished || elapsed >= MAX_POLL_TIME) {
+            if (done || elapsed >= MAX_POLL_TIME) {
                 setPolling(false);
                 return;
             }
 
-            // Check less often the longer it takes.
-            timer = setTimeout(poll, Math.min(10000, 2500 + elapsed / 20));
+            timer = setTimeout(poll, getDelay(elapsed, live.current));
         }
 
         poll();
@@ -96,7 +128,7 @@ export default function PaymentResultPage() {
             controller.abort();
             clearTimeout(timer);
         };
-    }, [paymentId, attempt]);
+    }, [paymentId, attempt, live]);
 
     if (notFound) {
         return (
@@ -117,8 +149,6 @@ export default function PaymentResultPage() {
         );
     }
 
-    const successful = isPaymentSuccessful(payment);
-    const closed = isPaymentClosed(payment);
     const [title, text] = getContent(payment);
 
     return (
