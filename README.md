@@ -1,3 +1,5 @@
+![PayFlow: payments, subscriptions and refunds with Stripe and Razorpay](docs/banner.png)
+
 # PayFlow
 
 PayFlow is a payment and subscription management app. Customers buy one-time products and monthly or yearly plans with Stripe or Razorpay. Administrators follow revenue, manage customers and send refunds.
