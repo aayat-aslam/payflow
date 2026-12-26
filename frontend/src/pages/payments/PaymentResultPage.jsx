@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { syncPayment } from '../../api/paymentApi';
 import Alert from '../../components/Alert';
 import Message from '../../components/Message';
 import PageHeader from '../../components/PageHeader';
+import usePaymentRealtime from '../../hooks/usePaymentRealtime';
 import { formatPrice } from '../../lib/format';
 import {
     getApiError,
@@ -39,6 +40,15 @@ export default function PaymentResultPage() {
     const [polling, setPolling] = useState(true);
     const [attempt, setAttempt] = useState(0);
     const [notFound, setNotFound] = useState(false);
+
+    const checkAgain = useCallback(() => {
+        setError('');
+        setPolling(true);
+        setAttempt((current) => current + 1);
+    }, []);
+
+    // Check at once instead of waiting for the next scheduled check.
+    usePaymentRealtime(paymentId, checkAgain);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -87,12 +97,6 @@ export default function PaymentResultPage() {
             clearTimeout(timer);
         };
     }, [paymentId, attempt]);
-
-    const checkAgain = () => {
-        setError('');
-        setPolling(true);
-        setAttempt((current) => current + 1);
-    };
 
     if (notFound) {
         return (

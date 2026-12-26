@@ -1,8 +1,14 @@
 <?php
 
-use App\Models\User;
+use App\Models\Payment;
 use Illuminate\Support\Facades\Broadcast;
 
-Broadcast::channel('App.Models.User.{id}', function (User $user, int $id): bool {
-    return $user->id === $id;
-});
+Broadcast::channel(
+    'payments.{paymentId}',
+    function ($user, int $paymentId) {
+        return Payment::query()
+            ->whereKey($paymentId)
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+);

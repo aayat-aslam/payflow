@@ -2,6 +2,7 @@
 
 namespace App\Services\Payments\Webhooks;
 
+use App\Events\PaymentStatusUpdated;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -152,6 +153,8 @@ class PaymentStateTransitionService
 
                 $payment->save();
 
+                $this->broadcastStatus($payment);
+
                 $order = Order::query()
                     ->lockForUpdate()
                     ->findOrFail($payment->order_id);
@@ -205,8 +208,35 @@ class PaymentStateTransitionService
                 $payment->status = Payment::STATUS_CANCELLED;
                 $payment->cancelled_at = now();
                 $payment->save();
+
+                $this->broadcastStatus($payment);
             }
         }, attempts: 3);
+    }
+
+    /**
+     * Tell the customer's open pages about a new status, once it is committed.
+     */
+    private function broadcastStatus(Payment $payment): void
+    {
+        if (! $payment->wasChanged('status')) {
+            return;
+        }
+
+        $paymentId = (int) $payment->id;
+        $userId = (int) $payment->user_id;
+        $status = (string) $payment->status;
+        $reference = $payment->payment_reference;
+
+        // A broadcasting problem is reported but must not fail the payment.
+        DB::afterCommit(fn () => rescue(
+            fn () => PaymentStatusUpdated::dispatch(
+                $paymentId,
+                $userId,
+                $status,
+                $reference
+            )
+        ));
     }
 
     /**

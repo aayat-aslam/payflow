@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Events\PaymentStatusUpdated;
 use App\Jobs\ProcessWebhookEvent;
 use App\Models\Order;
 use App\Models\Payment;
@@ -9,6 +10,8 @@ use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Services\Payments\Webhooks\PaymentStateTransitionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -336,6 +339,77 @@ class PaymentStateTransitionTest extends TestCase
 
         $this->assertSame('failed', $event->fresh()->status);
         $this->assertSame(5000, mb_strlen($event->fresh()->processing_error));
+    }
+
+    public function test_status_change_is_broadcast_once(): void
+    {
+        Event::fake([PaymentStatusUpdated::class]);
+
+        $this->transitions()->apply('razorpay', 'payment.captured', $this->capturedPayload());
+        $this->transitions()->apply('razorpay', 'order.paid', $this->capturedPayload());
+
+        Event::assertDispatchedTimes(PaymentStatusUpdated::class, 1);
+        Event::assertDispatched(
+            fn (PaymentStatusUpdated $event) => $event->paymentId === $this->payment->id
+                && $event->userId === $this->user->id
+                && $event->status === 'succeeded'
+                && $event->paymentReference === $this->payment->payment_reference
+        );
+    }
+
+    public function test_cancellation_is_broadcast(): void
+    {
+        Event::fake([PaymentStatusUpdated::class]);
+
+        $this->useStripe('pi_current');
+
+        $this->transitions()->apply('stripe', 'payment_intent.canceled', [
+            'data' => ['object' => ['id' => 'pi_current']],
+        ]);
+
+        Event::assertDispatched(
+            fn (PaymentStatusUpdated $event) => $event->status === 'cancelled'
+        );
+    }
+
+    public function test_declined_attempt_is_not_broadcast(): void
+    {
+        Event::fake([PaymentStatusUpdated::class]);
+
+        $this->transitions()->apply('razorpay', 'payment.failed', $this->capturedPayload());
+
+        Event::assertNotDispatched(PaymentStatusUpdated::class);
+    }
+
+    public function test_rolled_back_change_is_not_broadcast(): void
+    {
+        Event::fake([PaymentStatusUpdated::class]);
+
+        try {
+            DB::transaction(function () {
+                $this->transitions()->apply('razorpay', 'payment.captured', $this->capturedPayload());
+
+                throw new \RuntimeException('Processing failed.');
+            });
+        } catch (\RuntimeException) {
+            // Expected.
+        }
+
+        $this->assertSame('pending', $this->payment->fresh()->status);
+
+        Event::assertNotDispatched(PaymentStatusUpdated::class);
+    }
+
+    public function test_broadcast_error_does_not_fail_the_payment(): void
+    {
+        Event::listen(PaymentStatusUpdated::class, function () {
+            throw new \RuntimeException('Broadcasting is unavailable.');
+        });
+
+        $this->transitions()->apply('razorpay', 'payment.captured', $this->capturedPayload());
+
+        $this->assertSame('succeeded', $this->payment->fresh()->status);
+        $this->assertSame('completed', $this->order->fresh()->status);
     }
 
     private function transitions(): PaymentStateTransitionService
