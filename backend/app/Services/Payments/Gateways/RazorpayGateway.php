@@ -129,4 +129,10 @@ class RazorpayGateway implements PaymentGatewayInterface
             ? ['payment.captured', ['payload' => ['payment' => ['entity' => $captured]]]]
             : null;
     }
+
+    public function cancel(Payment $payment): ?array
+    {
+        // Razorpay has no way to cancel an order.
+        return null;
+    }
 }

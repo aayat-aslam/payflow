@@ -145,6 +145,9 @@ class PaymentService
 
                     'status' => Payment::STATUS_INITIATED,
 
+                    'checkout_status' => Payment::CHECKOUT_ACTIVE,
+                    'checkout_expires_at' => now()->addMinutes(Payment::CHECKOUT_MINUTES),
+
                     'initiated_at' => now(),
                 ]);
 
@@ -362,6 +365,13 @@ class PaymentService
                 'This payment is already finished.'
             );
         }
+
+        // Give the customer time to pay before the checkout expires again.
+        $payment->update([
+            'checkout_status' => Payment::CHECKOUT_ACTIVE,
+            'checkout_expires_at' => now()->addMinutes(Payment::CHECKOUT_MINUTES),
+            'abandoned_at' => null,
+        ]);
 
         return $this->buildExistingResult($payment);
     }

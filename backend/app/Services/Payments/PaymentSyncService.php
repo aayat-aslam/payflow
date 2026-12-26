@@ -28,6 +28,8 @@ class PaymentSyncService
             $this->transitions->apply($payment->gateway, ...$result);
         }
 
-        return $payment->refresh();
+        $payment->refresh()->update(['gateway_checked_at' => now()]);
+
+        return $payment;
     }
 }

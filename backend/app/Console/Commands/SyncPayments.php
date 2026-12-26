@@ -10,18 +10,22 @@ use Throwable;
 class SyncPayments extends Command
 {
     protected $signature = 'payments:sync
-        {--order= : Only check payments for this order ID}';
+        {--order= : Only check payments for this order ID}
+        {--hours= : Only check payments started in the last given hours}';
 
     protected $description = 'Update unfinished payments whose webhook never arrived';
 
     public function handle(PaymentSyncService $sync): int
     {
         $order = $this->option('order');
+        $hours = $this->option('hours');
 
-        if ($order !== null && ! ctype_digit($order)) {
-            $this->error('The --order option must be an order ID.');
+        foreach (['order' => $order, 'hours' => $hours] as $name => $value) {
+            if ($value !== null && ! ctype_digit((string) $value)) {
+                $this->error("The --{$name} option must be a number.");
 
-            return self::INVALID;
+                return self::INVALID;
+            }
         }
 
         $payments = Payment::query()
@@ -30,6 +34,7 @@ class SyncPayments extends Command
                 Payment::STATUS_PENDING,
             ])
             ->when($order !== null, fn ($query) => $query->where('order_id', $order))
+            ->when($hours !== null, fn ($query) => $query->where('created_at', '>=', now()->subHours((int) $hours)))
             ->lazyById();
 
         $checked = 0;

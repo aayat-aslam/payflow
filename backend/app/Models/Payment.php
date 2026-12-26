@@ -27,6 +27,13 @@ class Payment extends Model
     /** The provider refused to start the payment. */
     public const FAILURE_NOT_CREATED = 'gateway_not_created';
 
+    public const CHECKOUT_ACTIVE = 'active';
+
+    public const CHECKOUT_EXPIRED = 'expired';
+
+    /** Reopening the checkout starts this again. */
+    public const CHECKOUT_MINUTES = 30;
+
     protected $fillable = [
         'order_id',
         'user_id',
@@ -49,6 +56,10 @@ class Payment extends Model
         'cancelled_at',
         'attempt_number',
         'retry_allowed_at',
+        'checkout_status',
+        'checkout_expires_at',
+        'abandoned_at',
+        'gateway_checked_at',
     ];
 
     protected function casts(): array
@@ -66,6 +77,10 @@ class Payment extends Model
             'cancelled_at' => 'datetime',
             'attempt_number' => 'integer',
             'retry_allowed_at' => 'datetime',
+
+            'checkout_expires_at' => 'datetime',
+            'abandoned_at' => 'datetime',
+            'gateway_checked_at' => 'datetime',
         ];
     }
 
@@ -128,5 +143,12 @@ class Payment extends Model
             ['succeeded', 'failed', 'cancelled'],
             true
         );
+    }
+
+    public function canExpireCheckout(): bool
+    {
+        return $this->isActive()
+            && $this->checkout_status === self::CHECKOUT_ACTIVE
+            && (bool) $this->checkout_expires_at?->isPast();
     }
 }

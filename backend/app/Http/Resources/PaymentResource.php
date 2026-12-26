@@ -28,6 +28,8 @@ class PaymentResource extends JsonResource
 
             'status' => $this->status,
 
+            'checkout_status' => $this->checkout_status,
+
             'payment_method' => $this->payment_method,
 
             'failure_code' => $this->failure_code,

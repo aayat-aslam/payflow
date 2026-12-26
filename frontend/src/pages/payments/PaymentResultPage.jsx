@@ -31,10 +31,27 @@ function getContent(payment) {
         return ['Payment successful', 'Thank you. Your order is complete.'];
     }
 
+    const expired = payment?.checkout_status === 'expired';
+
+    if (isPaymentClosed(payment) && expired) {
+        return [
+            'Checkout expired',
+            'You were not charged. You can start a new payment.',
+        ];
+    }
+
     if (isPaymentClosed(payment)) {
         return [
             'Payment not completed',
             'This payment has ended. You can start a new one.',
+        ];
+    }
+
+    // The provider can't cancel this payment, so it can still be completed.
+    if (expired) {
+        return [
+            'Checkout expired',
+            "We haven't received a payment yet. If you already paid, this page will update.",
         ];
     }
 

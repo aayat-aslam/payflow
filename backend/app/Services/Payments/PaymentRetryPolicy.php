@@ -55,8 +55,10 @@ class PaymentRetryPolicy
             ]);
         }
 
-        // The provider refused to start these, so the customer never got to pay.
+        // Refused by the provider or abandoned, so the customer never got to
+        // pay or never tried.
         $attemptCount = $payments
+            ->where('checkout_status', '!==', Payment::CHECKOUT_EXPIRED)
             ->where('failure_code', '!==', Payment::FAILURE_NOT_CREATED)
             ->count();
 
