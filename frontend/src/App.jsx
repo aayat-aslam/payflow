@@ -17,6 +17,8 @@ import Cart from './pages/Cart';
 import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import NotFound from './pages/NotFound';
+import CheckoutPage from './pages/payments/CheckoutPage';
+import PaymentResultPage from './pages/payments/PaymentResultPage';
 
 function CustomerLayout() {
     return (
@@ -28,6 +30,11 @@ function CustomerLayout() {
                 <Route path="/cart" element={<Cart />} />
                 <Route path="/orders" element={<Orders />} />
                 <Route path="/orders/:id" element={<OrderDetails />} />
+                <Route path="/checkout/:orderId" element={<CheckoutPage />} />
+                <Route
+                    path="/payments/:paymentId"
+                    element={<PaymentResultPage />}
+                />
                 <Route path="*" element={<NotFound />} />
             </Routes>
         </>

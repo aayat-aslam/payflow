@@ -321,6 +321,46 @@ class PaymentApiTest extends TestCase
         )->assertUnprocessable();
     }
 
+    public function test_customer_can_resume_an_unfinished_payment(): void
+    {
+        $this->fakeStripe();
+
+        $paymentId = $this->withHeader('Idempotency-Key', 'resume-001')
+            ->postJson("/api/v1/orders/{$this->order->id}/payments", ['gateway' => 'stripe'])
+            ->json('data.payment.id');
+
+        $this->getJson("/api/v1/payments/{$paymentId}/checkout")
+            ->assertOk()
+            ->assertJsonPath('data.payment.id', $paymentId)
+            ->assertJsonPath('data.checkout.client_secret', 'pi_secret_test');
+
+        Payment::findOrFail($paymentId)->update(['status' => 'succeeded']);
+
+        $this->getJson("/api/v1/payments/{$paymentId}/checkout")
+            ->assertStatus(409)
+            ->assertJsonMissingPath('data');
+    }
+
+    public function test_customer_cannot_resume_another_users_payment(): void
+    {
+        $anotherOrder = $this->createAnotherOrder(User::factory()->create());
+
+        $payment = Payment::create([
+            'order_id' => $anotherOrder->id,
+            'user_id' => $anotherOrder->user_id,
+            'payment_reference' => 'PF-OTHER-001',
+            'gateway' => 'stripe',
+            'gateway_client_secret' => 'private-secret',
+            'idempotency_key' => 'other-001',
+            'amount' => 49900,
+            'currency' => 'INR',
+            'status' => 'pending',
+        ]);
+
+        $this->getJson("/api/v1/payments/{$payment->id}/checkout")
+            ->assertNotFound();
+    }
+
     public function test_customer_can_retrieve_payment(): void
     {
         $payment = Payment::create([

@@ -78,7 +78,7 @@ class ProcessWebhookEvent implements ShouldQueue
         ) {
             $event->status = WebhookEvent::STATUS_FAILED;
 
-            $event->processing_error = substr(
+            $event->processing_error = mb_substr(
                 $exception?->getMessage() ?? 'Unknown processing error',
                 0,
                 5000

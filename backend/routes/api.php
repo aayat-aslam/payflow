@@ -86,6 +86,11 @@ Route::prefix('v1')->group(function () {
             [PaymentController::class, 'show']
         )->whereNumber('payment');
 
+        Route::get(
+            '/payments/{payment}/checkout',
+            [PaymentController::class, 'checkout']
+        )->whereNumber('payment');
+
     });
 
 });

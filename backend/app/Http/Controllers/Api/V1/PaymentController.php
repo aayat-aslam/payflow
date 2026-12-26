@@ -143,4 +143,33 @@ class PaymentController extends Controller
 
         return new PaymentResource($payment);
     }
+
+    /**
+     * Return what the customer needs to continue an unfinished payment.
+     */
+    public function checkout(
+        Request $request,
+        int $payment
+    ): JsonResponse {
+
+        $payment = Payment::query()
+            ->where('user_id', $request->user()->id)
+            ->whereKey($payment)
+            ->firstOrFail();
+
+        try {
+            $result = $this->paymentService->resume($payment);
+        } catch (PaymentConflictException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 409);
+        }
+
+        return response()->json([
+            'data' => [
+                'payment' => new PaymentResource($result['payment']),
+                'checkout' => $result['checkout'],
+            ],
+        ]);
+    }
 }

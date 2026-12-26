@@ -347,6 +347,20 @@ class PaymentService
     }
 
     /**
+     * Return the checkout details of an unfinished payment.
+     */
+    public function resume(Payment $payment): array
+    {
+        if (! $payment->isActive()) {
+            throw new PaymentConflictException(
+                'This payment is already finished.'
+            );
+        }
+
+        return $this->buildExistingResult($payment);
+    }
+
+    /**
      * Return an existing payment safely.
      */
     private function buildExistingResult(

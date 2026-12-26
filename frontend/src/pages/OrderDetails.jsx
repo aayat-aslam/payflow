@@ -177,6 +177,15 @@ export default function OrderDetails() {
                                 </dd>
                             </div>
                         </dl>
+
+                        {order.status === 'pending_payment' && (
+                            <Link
+                                to={`/checkout/${order.id}`}
+                                className="btn btn-primary mt-6 min-h-12 w-full"
+                            >
+                                Pay now
+                            </Link>
+                        )}
                     </div>
                 </article>
             </div>

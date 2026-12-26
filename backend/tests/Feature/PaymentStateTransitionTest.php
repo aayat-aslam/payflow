@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Services\Payments\Webhooks\PaymentStateTransitionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -86,7 +87,7 @@ class PaymentStateTransitionTest extends TestCase
         ]);
     }
 
-    public function test_failure_does_not_complete_order(): void
+    public function test_declined_attempt_keeps_payment_open(): void
     {
         $payload = [
             'payload' => [
@@ -118,7 +119,9 @@ class PaymentStateTransitionTest extends TestCase
         $this->payment->refresh();
         $this->order->refresh();
 
-        $this->assertSame('failed', $this->payment->status);
+        // Still active, so a second payment can't be started for this order.
+        $this->assertSame('pending', $this->payment->status);
+        $this->assertSame('Payment declined', $this->payment->failure_message);
 
         $this->assertSame(
             'pending_payment',
@@ -288,6 +291,51 @@ class PaymentStateTransitionTest extends TestCase
 
         $this->assertSame('processed', $event->fresh()->status);
         $this->assertSame('pending', $this->payment->fresh()->status);
+    }
+
+    public function test_customer_can_pay_after_a_declined_attempt(): void
+    {
+        $this->transitions()->apply('razorpay', 'payment.failed', [
+            'payload' => ['payment' => ['entity' => [
+                'id' => 'pay_declined_001',
+                'order_id' => 'order_test_001',
+                'error_code' => 'BAD_REQUEST_ERROR',
+                'error_description' => 'Payment declined',
+            ]]],
+        ]);
+
+        $this->transitions()->apply('razorpay', 'payment.captured', $this->capturedPayload());
+
+        $this->payment->refresh();
+
+        $this->assertSame('succeeded', $this->payment->status);
+        $this->assertNull($this->payment->failure_message);
+        $this->assertSame('completed', $this->order->fresh()->status);
+    }
+
+    public function test_payment_for_a_paid_order_raises_an_alert(): void
+    {
+        Log::spy();
+
+        $this->order->update(['status' => 'completed']);
+
+        $this->transitions()->apply('razorpay', 'payment.captured', $this->capturedPayload());
+
+        $this->assertSame('succeeded', $this->payment->fresh()->status);
+
+        Log::shouldHaveReceived('critical')->once();
+    }
+
+    public function test_long_error_with_multibyte_text_is_saved(): void
+    {
+        $event = $this->createEvent('event_long_error_001', 'payment.captured', []);
+
+        (new ProcessWebhookEvent($event->id))->failed(
+            new \RuntimeException('a'.str_repeat('₹', 6000))
+        );
+
+        $this->assertSame('failed', $event->fresh()->status);
+        $this->assertSame(5000, mb_strlen($event->fresh()->processing_error));
     }
 
     private function transitions(): PaymentStateTransitionService

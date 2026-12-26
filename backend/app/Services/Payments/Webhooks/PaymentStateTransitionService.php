@@ -5,6 +5,7 @@ namespace App\Services\Payments\Webhooks;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class PaymentStateTransitionService
@@ -162,6 +163,14 @@ class PaymentStateTransitionService
                 if ($order->status === 'pending_payment') {
                     $order->status = 'completed';
                     $order->save();
+                } else {
+                    // The customer may have paid twice and need a refund.
+                    Log::critical('Payment received for an order that was not awaiting payment.', [
+                        'order_id' => $order->id,
+                        'order_status' => $order->status,
+                        'payment_id' => $payment->id,
+                        'payment_reference' => $payment->payment_reference,
+                    ]);
                 }
 
                 return;
@@ -176,9 +185,11 @@ class PaymentStateTransitionService
             }
 
             if ($targetStatus === Payment::STATUS_FAILED) {
-                $payment->status = Payment::STATUS_FAILED;
-                $payment->failed_at = now();
-
+                /*
+                 * A declined attempt is not final: Stripe and Razorpay let
+                 * the customer try again on the same payment. Keep it active
+                 * so a second payment can't be started and both succeed.
+                 */
                 $payment->failure_code =
                     $details['failure_code'];
 
@@ -187,8 +198,6 @@ class PaymentStateTransitionService
 
                 $payment->save();
 
-                // Order remains pending_payment so another attempt
-                // can be created after this payment is finalized.
                 return;
             }
 
