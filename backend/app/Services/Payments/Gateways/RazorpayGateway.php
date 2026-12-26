@@ -105,4 +105,28 @@ class RazorpayGateway implements PaymentGatewayInterface
             throw new PaymentGatewayException($message, previous: $exception);
         }
     }
+
+    public function findResult(Payment $payment): ?array
+    {
+        $payments = Http::withBasicAuth(
+            (string) config('payments.gateways.razorpay.key_id'),
+            (string) config('payments.gateways.razorpay.key_secret')
+        )
+            ->acceptJson()
+            ->timeout(config('payments.http.timeout', 15))
+            ->connectTimeout(config('payments.http.connect_timeout', 5))
+            ->get(
+                rtrim(config('payments.gateways.razorpay.api_url'), '/').
+                '/orders/'.$payment->gateway_order_id.'/payments'
+            )
+            ->throw()
+            ->json('items', []);
+
+        // One order can have several declined attempts before a captured one.
+        $captured = collect($payments)->firstWhere('status', 'captured');
+
+        return $captured
+            ? ['payment.captured', ['payload' => ['payment' => ['entity' => $captured]]]]
+            : null;
+    }
 }

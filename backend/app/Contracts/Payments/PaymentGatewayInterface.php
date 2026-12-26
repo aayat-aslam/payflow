@@ -19,4 +19,14 @@ interface PaymentGatewayInterface
         Payment $payment,
         Order $order
     ): GatewayPaymentResult;
+
+    /**
+     * Ask the provider how a payment ended.
+     *
+     * Returns the matching webhook event as [type, payload], or null while
+     * the payment is unfinished.
+     *
+     * @return array{0: string, 1: array}|null
+     */
+    public function findResult(Payment $payment): ?array;
 }

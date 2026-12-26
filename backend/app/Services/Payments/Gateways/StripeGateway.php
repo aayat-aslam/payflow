@@ -95,4 +95,28 @@ class StripeGateway implements PaymentGatewayInterface
             rawResponse: Arr::except($data, 'client_secret'),
         );
     }
+
+    public function findResult(Payment $payment): ?array
+    {
+        $intent = Http::withToken((string) config('payments.gateways.stripe.secret_key'))
+            ->acceptJson()
+            ->timeout(config('payments.http.timeout', 15))
+            ->connectTimeout(config('payments.http.connect_timeout', 5))
+            ->get(
+                rtrim(config('payments.gateways.stripe.api_url'), '/').
+                '/payment_intents/'.$payment->gateway_order_id
+            )
+            ->throw()
+            ->json();
+
+        $eventType = match ($intent['status'] ?? null) {
+            'succeeded' => 'payment_intent.succeeded',
+            'canceled' => 'payment_intent.canceled',
+            default => null,
+        };
+
+        return $eventType
+            ? [$eventType, ['data' => ['object' => $intent]]]
+            : null;
+    }
 }
