@@ -60,4 +60,27 @@ return [
         'connect_timeout' => 5,
     ],
 
+    'webhooks' => [
+
+        'stripe' => [
+            'secrets' => array_values(array_filter([
+                env('STRIPE_WEBHOOK_SECRET'),
+                env('STRIPE_WEBHOOK_SECRET_OLD'),
+            ])),
+            'tolerance' => 300,
+        ],
+
+        'razorpay' => [
+            'secrets' => array_values(array_filter([
+                env('RAZORPAY_WEBHOOK_SECRET'),
+                env('RAZORPAY_WEBHOOK_SECRET_OLD'),
+            ])),
+        ],
+
+        'max_payload_kb' => (int) env(
+            'WEBHOOK_MAX_PAYLOAD_KB',
+            256
+        ),
+    ],
+
 ];

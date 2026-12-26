@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -87,4 +88,19 @@ Route::prefix('v1')->group(function () {
 
     });
 
+});
+
+/*
+|--------------------------------------------------------------------------
+| Payment Provider Webhooks
+|--------------------------------------------------------------------------
+|
+| Not versioned: these URLs are registered with Stripe and Razorpay.
+| Requests are authenticated by signature, not by a user token.
+|
+*/
+
+Route::prefix('webhooks')->middleware('throttle:120,1')->group(function () {
+    Route::post('/stripe', [WebhookController::class, 'stripe']);
+    Route::post('/razorpay', [WebhookController::class, 'razorpay']);
 });

@@ -74,6 +74,22 @@ class Payment extends Model
         return $this->status === self::STATUS_SUCCEEDED;
     }
 
+    /**
+     * Whether the customer has paid, including payments refunded later.
+     */
+    public function hasBeenPaid(): bool
+    {
+        return in_array(
+            $this->status,
+            [
+                self::STATUS_SUCCEEDED,
+                self::STATUS_PARTIALLY_REFUNDED,
+                self::STATUS_REFUNDED,
+            ],
+            true
+        );
+    }
+
     public function isActive(): bool
     {
         return in_array(
