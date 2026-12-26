@@ -3,8 +3,10 @@
 namespace App\Contracts\Payments;
 
 use App\DTOs\Payments\GatewayPaymentResult;
+use App\DTOs\Payments\GatewayRefundResult;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Refund;
 
 interface PaymentGatewayInterface
 {
@@ -39,4 +41,25 @@ interface PaymentGatewayInterface
      * @return array{0: string, 1: array}|null
      */
     public function cancel(Payment $payment): ?array;
+
+    /**
+     * Send money back to the customer.
+     *
+     * A refund the provider refused is returned as failed. When it is unknown
+     * whether the provider created the refund, a PaymentGatewayException is
+     * thrown and the refund must be checked with findRefund().
+     */
+    public function refund(Refund $refund): GatewayRefundResult;
+
+    /**
+     * Look up a refund at the provider. Returns null when it doesn't exist.
+     */
+    public function findRefund(Refund $refund): ?GatewayRefundResult;
+
+    /**
+     * Read the refund from a verified refund webhook.
+     *
+     * Returns null when the event has no refund of a captured payment.
+     */
+    public function parseRefundEvent(array $payload): ?GatewayRefundResult;
 }

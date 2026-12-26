@@ -26,6 +26,8 @@ class PaymentResource extends JsonResource
 
             'amount' => $this->amount,
 
+            'refunded_amount' => $this->refunded_amount,
+
             'currency' => $this->currency,
 
             'status' => $this->status,

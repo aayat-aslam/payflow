@@ -7,10 +7,11 @@ use App\Models\Payment;
 use App\Models\ProductPrice;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Support\Collection;
 
 /**
- * Works out a customer's subscriptions from the recurring plans they paid for.
+ * Works out subscriptions from the recurring plans that customers paid for.
  *
  * Plans are not charged automatically. Buying the same plan again before it
  * ends adds the new period to the end of the current one.
@@ -22,14 +23,36 @@ class SubscriptionService
      */
     public function forUser(User $user): Collection
     {
+        return $this->find(fn ($query) => $query->where('user_id', $user->id));
+    }
+
+    /**
+     * Every customer's subscriptions, optionally only of customers whose name
+     * or email contains the search text.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function all(?string $search = null): Collection
+    {
+        return $this->find(fn ($query) => $query->when(
+            $search,
+            fn ($query) => $query->whereHas('user', fn ($query) => $query->search($search))
+        ));
+    }
+
+    /**
+     * @param  Closure  $orders  Limits which orders are used.
+     */
+    private function find(Closure $orders): Collection
+    {
         return OrderItem::query()
             ->whereHas('productPrice', fn ($query) => $query->where('billing_interval', '!=', 'one_time'))
             ->whereHas('order', fn ($query) => $query
-                ->where('user_id', $user->id)
+                ->tap($orders)
                 ->whereHas('paidPayment', fn ($query) => $query->where('status', '!=', Payment::STATUS_REFUNDED)))
-            ->with(['order.paidPayment', 'productPrice.product'])
+            ->with(['order.paidPayment', 'order.user', 'productPrice.product'])
             ->get()
-            ->groupBy('product_price_id')
+            ->groupBy(fn (OrderItem $item) => "{$item->order->user_id}-{$item->product_price_id}")
             ->map(fn (Collection $items) => $this->summarize($items))
             ->sortBy([
                 ['is_active', 'desc'],
@@ -39,7 +62,7 @@ class SubscriptionService
     }
 
     /**
-     * @param  Collection<int, OrderItem>  $items  Every purchase of one plan.
+     * @param  Collection<int, OrderItem>  $items  Every purchase of one plan by one customer.
      */
     private function summarize(Collection $items): array
     {
@@ -64,6 +87,8 @@ class SubscriptionService
             'is_active' => $current['ends_at']->isFuture(),
             'started_at' => $current['started_at'],
             'ends_at' => $current['ends_at'],
+            'user' => $current['item']->order->user,
+            'last_payment_id' => $current['item']->order->paidPayment->id,
             'last_order_id' => $current['item']->order_id,
             'price' => $price,
             'can_renew' => $price->is_active && $price->product->is_active,

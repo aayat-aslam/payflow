@@ -10,10 +10,11 @@ const STATUSES = {
     succeeded: ['Paid', 'bg-emerald-100 text-emerald-900'],
     partially_refunded: ['Partly refunded', 'bg-brand-soft text-brand-dark'],
     refunded: ['Refunded', 'bg-slate-200 text-slate-700'],
+    blocked: ['Blocked', 'bg-red-100 text-red-800'],
     failed: ['Failed', 'bg-red-100 text-red-800'],
 };
 
-export default function StatusBadge({ status }) {
+export default function StatusBadge({ status, label: customLabel }) {
     const [label, tone] = STATUSES[status] ?? [
         status,
         'bg-slate-200 text-slate-700',
@@ -27,7 +28,7 @@ export default function StatusBadge({ status }) {
                 aria-hidden="true"
                 className="size-1.5 rounded-full bg-current"
             />
-            {label}
+            {customLabel ?? label}
         </span>
     );
 }

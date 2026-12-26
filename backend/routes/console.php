@@ -15,6 +15,12 @@ Schedule::command('payments:expire-checkouts')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Finishes refunds that were pending or whose result never arrived.
+Schedule::command('refunds:sync')
+    ->everyTenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\PaymentRetryController;
+use App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InvoiceController;
@@ -51,7 +52,7 @@ Route::prefix('v1')->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware('auth:api')->prefix('auth')->group(function () {
+    Route::middleware(['auth:api', 'not-blocked'])->prefix('auth')->group(function () {
 
         Route::post('/logout', [AuthController::class, 'logout']);
 
@@ -59,7 +60,7 @@ Route::prefix('v1')->group(function () {
 
     });
 
-    Route::middleware('auth:api')->group(function () {
+    Route::middleware(['auth:api', 'not-blocked'])->group(function () {
 
         // Administrator-only product management
         Route::post('/products', [ProductController::class, 'store']);
@@ -110,6 +111,42 @@ Route::prefix('v1')->group(function () {
             '/orders/{orderId}/payments/retry',
             [PaymentRetryController::class, 'store']
         )->whereNumber('orderId');
+
+    });
+
+    /*
+    |--------------------------------------------------------------------------
+    | Admin Dashboard
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware(['auth:api', 'not-blocked', 'admin'])->prefix('admin')->group(function () {
+
+        Route::get('/analytics', Admin\AnalyticsController::class);
+
+        Route::get('/payments', [Admin\PaymentController::class, 'index']);
+        Route::get('/payments/{payment}', [Admin\PaymentController::class, 'show'])
+            ->whereNumber('payment');
+        Route::post('/payments/{payment}/sync', [Admin\PaymentController::class, 'sync'])
+            ->whereNumber('payment')->middleware('throttle:60,1');
+
+        Route::get('/refunds', [Admin\RefundController::class, 'index']);
+        Route::post('/payments/{payment}/refunds', [Admin\RefundController::class, 'store'])
+            ->whereNumber('payment')->middleware('throttle:30,1');
+
+        Route::get('/invoices', [Admin\InvoiceController::class, 'index']);
+        Route::get('/invoices/{order}', [Admin\InvoiceController::class, 'show'])
+            ->whereNumber('order');
+
+        Route::get('/subscriptions', [Admin\SubscriptionController::class, 'index']);
+
+        Route::get('/customers', [Admin\CustomerController::class, 'index']);
+        Route::get('/customers/{customer}', [Admin\CustomerController::class, 'show'])
+            ->whereNumber('customer');
+        Route::post('/customers/{customer}/block', [Admin\CustomerController::class, 'block'])
+            ->whereNumber('customer');
+        Route::delete('/customers/{customer}/block', [Admin\CustomerController::class, 'unblock'])
+            ->whereNumber('customer');
 
     });
 

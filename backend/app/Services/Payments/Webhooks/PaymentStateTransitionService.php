@@ -217,7 +217,7 @@ class PaymentStateTransitionService
     /**
      * Tell the customer's open pages about a new status, once it is committed.
      */
-    private function broadcastStatus(Payment $payment): void
+    public function broadcastStatus(Payment $payment): void
     {
         if (! $payment->wasChanged('status')) {
             return;

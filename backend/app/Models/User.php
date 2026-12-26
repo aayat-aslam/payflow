@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -38,6 +40,7 @@ class User extends Authenticatable implements JWTSubject
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'blocked_at' => 'datetime',
         ];
     }
 
@@ -55,6 +58,19 @@ class User extends Authenticatable implements JWTSubject
     public function getJWTCustomClaims(): array
     {
         return [];
+    }
+
+    /**
+     * Users whose name or email contains the text.
+     */
+    #[Scope]
+    protected function search(Builder $query, string $text): void
+    {
+        $pattern = '%'.addcslashes($text, '%_\\').'%';
+
+        $query->where(fn (Builder $query) => $query
+            ->whereLike('name', $pattern)
+            ->orWhereLike('email', $pattern));
     }
 
     public function orders(): HasMany

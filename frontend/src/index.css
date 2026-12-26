@@ -57,8 +57,16 @@
     @apply bg-brand text-white hover:bg-brand-dark;
   }
 
+  .btn-danger {
+    @apply bg-red-700 text-white hover:bg-red-800;
+  }
+
   .btn-secondary {
     @apply border border-line bg-white text-ink hover:border-brand hover:text-brand;
+  }
+
+  .control {
+    @apply min-h-11 w-full rounded-xl border border-slate-400 bg-white px-3.5 text-base;
   }
 
   .link {

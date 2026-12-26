@@ -7,6 +7,7 @@ import {
 
 import { CartProvider } from './context/CartContext';
 
+import AdminLayout from './components/admin/AdminLayout';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -18,6 +19,14 @@ import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import NotFound from './pages/NotFound';
 import Subscriptions from './pages/Subscriptions';
+import AdminCustomerDetails from './pages/admin/CustomerDetails';
+import AdminCustomers from './pages/admin/Customers';
+import AdminInvoices from './pages/admin/Invoices';
+import AdminPaymentDetails from './pages/admin/PaymentDetails';
+import AdminPayments from './pages/admin/Payments';
+import AdminRefunds from './pages/admin/Refunds';
+import AdminRevenue from './pages/admin/Revenue';
+import AdminSubscriptions from './pages/admin/Subscriptions';
 import InvoiceDetails from './pages/billing/InvoiceDetails';
 import Invoices from './pages/billing/Invoices';
 import Payments from './pages/billing/Payments';
@@ -65,6 +74,46 @@ export default function App() {
                     <Route path="/register" element={<Register />} />
 
                     <Route element={<ProtectedRoute />}>
+                        <Route path="/admin" element={<AdminLayout />}>
+                            <Route index element={<AdminRevenue />} />
+                            <Route
+                                path="payments"
+                                element={<AdminPayments />}
+                            />
+                            <Route
+                                path="payments/:id"
+                                element={<AdminPaymentDetails />}
+                            />
+                            <Route path="refunds" element={<AdminRefunds />} />
+                            <Route
+                                path="invoices"
+                                element={<AdminInvoices />}
+                            />
+                            <Route
+                                path="invoices/:id"
+                                element={
+                                    <InvoiceDetails
+                                        apiPath="/admin/invoices"
+                                        listPath="/admin/invoices"
+                                        className=""
+                                    />
+                                }
+                            />
+                            <Route
+                                path="subscriptions"
+                                element={<AdminSubscriptions />}
+                            />
+                            <Route
+                                path="customers"
+                                element={<AdminCustomers />}
+                            />
+                            <Route
+                                path="customers/:id"
+                                element={<AdminCustomerDetails />}
+                            />
+                            <Route path="*" element={<NotFound />} />
+                        </Route>
+
                         <Route path="/*" element={<CustomerLayout />} />
                     </Route>
 
