@@ -3,7 +3,7 @@
 namespace App\Services\Payments;
 
 use App\Contracts\Payments\PaymentGatewayInterface;
-use App\Exceptions\Payments\PaymentGatewayException;
+use App\Exceptions\Payments\PaymentNotCreatedException;
 use Illuminate\Support\Facades\App;
 
 class PaymentGatewayManager
@@ -19,7 +19,7 @@ class PaymentGatewayManager
         );
 
         if (empty($configuration['class'])) {
-            throw new PaymentGatewayException(
+            throw new PaymentNotCreatedException(
                 "Unsupported payment gateway: {$gateway}"
             );
         }
@@ -27,7 +27,7 @@ class PaymentGatewayManager
         $instance = App::make($configuration['class']);
 
         if (! $instance instanceof PaymentGatewayInterface) {
-            throw new PaymentGatewayException(
+            throw new PaymentNotCreatedException(
                 "Gateway {$gateway} must implement PaymentGatewayInterface."
             );
         }

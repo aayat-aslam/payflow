@@ -5,6 +5,7 @@ namespace App\Services\Payments\Gateways;
 use App\Contracts\Payments\PaymentGatewayInterface;
 use App\DTOs\Payments\GatewayPaymentResult;
 use App\Exceptions\Payments\PaymentGatewayException;
+use App\Exceptions\Payments\PaymentNotCreatedException;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Http\Client\ConnectionException;
@@ -24,7 +25,7 @@ class RazorpayGateway implements PaymentGatewayInterface
         $keySecret = config('payments.gateways.razorpay.key_secret');
 
         if (empty($keyId) || empty($keySecret)) {
-            throw new PaymentGatewayException(
+            throw new PaymentNotCreatedException(
                 'Razorpay credentials are not configured.'
             );
         }
@@ -93,10 +94,15 @@ class RazorpayGateway implements PaymentGatewayInterface
                 'error' => $exception->response->json('error'),
             ]);
 
-            throw new PaymentGatewayException(
-                'Razorpay could not create the payment.',
-                previous: $exception
-            );
+            $message = 'Razorpay could not create the payment.';
+
+            // These errors mean the request was refused. For any other error
+            // the payment may exist, so it has to be checked first.
+            if ($exception->response->clientError() && ! in_array($exception->response->status(), [408, 409], true)) {
+                throw new PaymentNotCreatedException($message, previous: $exception);
+            }
+
+            throw new PaymentGatewayException($message, previous: $exception);
         }
     }
 }

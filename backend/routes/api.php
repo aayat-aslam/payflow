@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Support\Facades\Route;
 
@@ -68,6 +69,21 @@ Route::prefix('v1')->group(function () {
         Route::post('/orders', [OrderController::class, 'store']);
         Route::get('/orders/{order}', [OrderController::class, 'show'])
             ->whereNumber('order');
+
+        Route::post(
+            '/orders/{order}/payments',
+            [PaymentController::class, 'store']
+        )->whereNumber('order');
+
+        Route::get(
+            '/orders/{order}/payments',
+            [PaymentController::class, 'index']
+        )->whereNumber('order');
+
+        Route::get(
+            '/payments/{payment}',
+            [PaymentController::class, 'show']
+        )->whereNumber('payment');
 
     });
 

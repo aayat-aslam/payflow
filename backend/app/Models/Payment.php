@@ -36,6 +36,7 @@ class Payment extends Model
         'failure_code',
         'failure_message',
         'gateway_response',
+        'gateway_client_secret',
         'initiated_at',
         'paid_at',
         'failed_at',
@@ -47,6 +48,10 @@ class Payment extends Model
         return [
             'amount' => 'integer',
             'gateway_response' => 'array',
+
+            // Automatically encrypted and decrypted by Laravel.
+            'gateway_client_secret' => 'encrypted',
+
             'initiated_at' => 'datetime',
             'paid_at' => 'datetime',
             'failed_at' => 'datetime',
@@ -67,5 +72,17 @@ class Payment extends Model
     public function isSuccessful(): bool
     {
         return $this->status === self::STATUS_SUCCEEDED;
+    }
+
+    public function isActive(): bool
+    {
+        return in_array(
+            $this->status,
+            [
+                self::STATUS_INITIATED,
+                self::STATUS_PENDING,
+            ],
+            true
+        );
     }
 }
