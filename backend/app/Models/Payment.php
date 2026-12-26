@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
+    use HasFactory;
+
     public const STATUS_INITIATED = 'initiated';
 
     public const STATUS_PENDING = 'pending';
@@ -20,6 +23,23 @@ class Payment extends Model
     public const STATUS_PARTIALLY_REFUNDED = 'partially_refunded';
 
     public const STATUS_REFUNDED = 'refunded';
+
+    /** The provider refused to start the payment. */
+    public const FAILURE_NOT_CREATED = 'gateway_not_created';
+
+    /** Paid, including payments refunded later. */
+    public const PAID_STATUSES = [
+        self::STATUS_SUCCEEDED,
+        self::STATUS_PARTIALLY_REFUNDED,
+        self::STATUS_REFUNDED,
+    ];
+
+    public const CHECKOUT_ACTIVE = 'active';
+
+    public const CHECKOUT_EXPIRED = 'expired';
+
+    /** Reopening the checkout starts this again. */
+    public const CHECKOUT_MINUTES = 30;
 
     protected $fillable = [
         'order_id',
@@ -41,6 +61,12 @@ class Payment extends Model
         'paid_at',
         'failed_at',
         'cancelled_at',
+        'attempt_number',
+        'retry_allowed_at',
+        'checkout_status',
+        'checkout_expires_at',
+        'abandoned_at',
+        'gateway_checked_at',
     ];
 
     protected function casts(): array
@@ -56,6 +82,12 @@ class Payment extends Model
             'paid_at' => 'datetime',
             'failed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'attempt_number' => 'integer',
+            'retry_allowed_at' => 'datetime',
+
+            'checkout_expires_at' => 'datetime',
+            'abandoned_at' => 'datetime',
+            'gateway_checked_at' => 'datetime',
         ];
     }
 
@@ -81,11 +113,7 @@ class Payment extends Model
     {
         return in_array(
             $this->status,
-            [
-                self::STATUS_SUCCEEDED,
-                self::STATUS_PARTIALLY_REFUNDED,
-                self::STATUS_REFUNDED,
-            ],
+            self::PAID_STATUSES,
             true
         );
     }
@@ -100,5 +128,30 @@ class Payment extends Model
             ],
             true
         );
+    }
+
+    public function canRetry(): bool
+    {
+        return in_array(
+            $this->status,
+            ['failed', 'cancelled'],
+            true
+        );
+    }
+
+    public function isTerminal(): bool
+    {
+        return in_array(
+            $this->status,
+            ['succeeded', 'failed', 'cancelled'],
+            true
+        );
+    }
+
+    public function canExpireCheckout(): bool
+    {
+        return $this->isActive()
+            && $this->checkout_status === self::CHECKOUT_ACTIVE
+            && (bool) $this->checkout_expires_at?->isPast();
     }
 }

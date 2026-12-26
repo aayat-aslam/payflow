@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 class PaymentService
 {
     public function __construct(
-        private readonly PaymentGatewayManager $gatewayManager
+        private readonly PaymentGatewayManager $gatewayManager,
+        private readonly PaymentRetryPolicy $retryPolicy
     ) {}
 
     /**
@@ -115,6 +116,9 @@ class PaymentService
                     );
                 }
 
+                // Limits attempts for every new payment, not only retries.
+                $attemptNumber = $this->retryPolicy->validate($order);
+
                 /*
                  * STEP 5:
                  * Create the local payment attempt.
@@ -131,6 +135,8 @@ class PaymentService
 
                     'gateway' => $gatewayName,
 
+                    'attempt_number' => $attemptNumber,
+
                     'idempotency_key' => $idempotencyKey,
 
                     'amount' => $order->total_amount,
@@ -138,6 +144,9 @@ class PaymentService
                     'currency' => strtoupper($order->currency),
 
                     'status' => Payment::STATUS_INITIATED,
+
+                    'checkout_status' => Payment::CHECKOUT_ACTIVE,
+                    'checkout_expires_at' => now()->addMinutes(Payment::CHECKOUT_MINUTES),
 
                     'initiated_at' => now(),
                 ]);
@@ -339,7 +348,7 @@ class PaymentService
 
             $lockedPayment->update([
                 'status' => Payment::STATUS_FAILED,
-                'failure_code' => 'gateway_not_created',
+                'failure_code' => Payment::FAILURE_NOT_CREATED,
                 'failure_message' => $exception->getMessage(),
                 'failed_at' => now(),
             ]);
@@ -356,6 +365,13 @@ class PaymentService
                 'This payment is already finished.'
             );
         }
+
+        // Give the customer time to pay before the checkout expires again.
+        $payment->update([
+            'checkout_status' => Payment::CHECKOUT_ACTIVE,
+            'checkout_expires_at' => now()->addMinutes(Payment::CHECKOUT_MINUTES),
+            'abandoned_at' => null,
+        ]);
 
         return $this->buildExistingResult($payment);
     }

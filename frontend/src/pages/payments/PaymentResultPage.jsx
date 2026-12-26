@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { syncPayment } from '../../api/paymentApi';
 import Alert from '../../components/Alert';
 import Message from '../../components/Message';
 import PageHeader from '../../components/PageHeader';
+import PaymentRetryButton from '../../components/payments/PaymentRetryButton';
+import usePaymentRealtime from '../../hooks/usePaymentRealtime';
 import { formatPrice } from '../../lib/format';
 import {
     getApiError,
@@ -13,15 +15,43 @@ import {
 
 const MAX_POLL_TIME = 180000;
 
+function getDelay(elapsed, live) {
+    // Without a webhook there is no live update, so the first checks stay
+    // frequent even when connected.
+    if (live && elapsed > 15000) {
+        return 15000;
+    }
+
+    // Check less often the longer it takes.
+    return Math.min(10000, 2500 + elapsed / 20);
+}
+
 function getContent(payment) {
     if (isPaymentSuccessful(payment)) {
         return ['Payment successful', 'Thank you. Your order is complete.'];
+    }
+
+    const expired = payment?.checkout_status === 'expired';
+
+    if (isPaymentClosed(payment) && expired) {
+        return [
+            'Checkout expired',
+            'You were not charged. You can start a new payment.',
+        ];
     }
 
     if (isPaymentClosed(payment)) {
         return [
             'Payment not completed',
             'This payment has ended. You can start a new one.',
+        ];
+    }
+
+    // The provider can't cancel this payment, so it can still be completed.
+    if (expired) {
+        return [
+            'Checkout expired',
+            "We haven't received a payment yet. If you already paid, this page will update.",
         ];
     }
 
@@ -40,13 +70,44 @@ export default function PaymentResultPage() {
     const [attempt, setAttempt] = useState(0);
     const [notFound, setNotFound] = useState(false);
 
+    const checkAgain = useCallback(() => {
+        setError('');
+        setPolling(true);
+        setAttempt((current) => current + 1);
+    }, []);
+
+    const successful = isPaymentSuccessful(payment);
+    const closed = isPaymentClosed(payment);
+    const finished = successful || closed || notFound;
+
+    // Check at once instead of waiting for the next scheduled check.
+    const live = usePaymentRealtime(finished ? null : paymentId, checkAgain);
+
+    // Browsers slow down timers in hidden tabs, so check when it is shown.
+    useEffect(() => {
+        if (finished) {
+            return;
+        }
+
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                checkAgain();
+            }
+        };
+
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        return () =>
+            document.removeEventListener('visibilitychange', handleVisibility);
+    }, [finished, checkAgain]);
+
     useEffect(() => {
         const controller = new AbortController();
         const startedAt = Date.now();
         let timer = null;
 
         async function poll() {
-            let finished = false;
+            let done = false;
 
             try {
                 const result = await syncPayment(paymentId, controller.signal);
@@ -54,7 +115,7 @@ export default function PaymentResultPage() {
                 setPayment(result);
                 setError('');
 
-                finished =
+                done =
                     isPaymentSuccessful(result) || isPaymentClosed(result);
             } catch (err) {
                 if (controller.signal.aborted) {
@@ -71,13 +132,12 @@ export default function PaymentResultPage() {
 
             const elapsed = Date.now() - startedAt;
 
-            if (finished || elapsed >= MAX_POLL_TIME) {
+            if (done || elapsed >= MAX_POLL_TIME) {
                 setPolling(false);
                 return;
             }
 
-            // Check less often the longer it takes.
-            timer = setTimeout(poll, Math.min(10000, 2500 + elapsed / 20));
+            timer = setTimeout(poll, getDelay(elapsed, live.current));
         }
 
         poll();
@@ -86,13 +146,7 @@ export default function PaymentResultPage() {
             controller.abort();
             clearTimeout(timer);
         };
-    }, [paymentId, attempt]);
-
-    const checkAgain = () => {
-        setError('');
-        setPolling(true);
-        setAttempt((current) => current + 1);
-    };
+    }, [paymentId, attempt, live]);
 
     if (notFound) {
         return (
@@ -113,8 +167,6 @@ export default function PaymentResultPage() {
         );
     }
 
-    const successful = isPaymentSuccessful(payment);
-    const closed = isPaymentClosed(payment);
     const [title, text] = getContent(payment);
 
     return (
@@ -182,12 +234,10 @@ export default function PaymentResultPage() {
                     )}
 
                     {closed && (
-                        <Link
-                            to={`/checkout/${payment.order_id}`}
-                            className="btn btn-primary min-h-12 w-full"
-                        >
-                            Try again
-                        </Link>
+                        <PaymentRetryButton
+                            orderId={payment.order_id}
+                            gateway={payment.gateway}
+                        />
                     )}
 
                     <Link

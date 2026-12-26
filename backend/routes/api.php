@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\PaymentRetryController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\WebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -81,6 +84,13 @@ Route::prefix('v1')->group(function () {
             [PaymentController::class, 'index']
         )->whereNumber('order');
 
+        // Customer billing
+        Route::get('/payments', [PaymentController::class, 'history']);
+        Route::get('/invoices', [InvoiceController::class, 'index']);
+        Route::get('/invoices/{order}', [InvoiceController::class, 'show'])
+            ->whereNumber('order');
+        Route::get('/subscriptions', [SubscriptionController::class, 'index']);
+
         Route::get(
             '/payments/{payment}',
             [PaymentController::class, 'show']
@@ -95,6 +105,11 @@ Route::prefix('v1')->group(function () {
             '/payments/{payment}/checkout',
             [PaymentController::class, 'checkout']
         )->whereNumber('payment');
+
+        Route::post(
+            '/orders/{orderId}/payments/retry',
+            [PaymentRetryController::class, 'store']
+        )->whereNumber('orderId');
 
     });
 

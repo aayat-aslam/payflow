@@ -17,6 +17,10 @@ import Cart from './pages/Cart';
 import Orders from './pages/Orders';
 import OrderDetails from './pages/OrderDetails';
 import NotFound from './pages/NotFound';
+import Subscriptions from './pages/Subscriptions';
+import InvoiceDetails from './pages/billing/InvoiceDetails';
+import Invoices from './pages/billing/Invoices';
+import Payments from './pages/billing/Payments';
 import CheckoutPage from './pages/payments/CheckoutPage';
 import PaymentResultPage from './pages/payments/PaymentResultPage';
 
@@ -30,6 +34,17 @@ function CustomerLayout() {
                 <Route path="/cart" element={<Cart />} />
                 <Route path="/orders" element={<Orders />} />
                 <Route path="/orders/:id" element={<OrderDetails />} />
+                <Route path="/subscriptions" element={<Subscriptions />} />
+                <Route
+                    path="/billing"
+                    element={<Navigate to="/billing/invoices" replace />}
+                />
+                <Route path="/billing/invoices" element={<Invoices />} />
+                <Route
+                    path="/billing/invoices/:id"
+                    element={<InvoiceDetails />}
+                />
+                <Route path="/billing/payments" element={<Payments />} />
                 <Route path="/checkout/:orderId" element={<CheckoutPage />} />
                 <Route
                     path="/payments/:paymentId"

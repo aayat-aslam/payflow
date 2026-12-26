@@ -17,6 +17,15 @@ export function formatInterval(interval, count = 1) {
     return count > 1 ? `every ${count} ${unit}s` : `per ${unit}`;
 }
 
+const PROVIDERS = { stripe: 'Stripe', razorpay: 'Razorpay' };
+const METHODS = { card: 'Card', upi: 'UPI' };
+
+export function formatPaymentMethod({ gateway, payment_method: method }) {
+    const provider = PROVIDERS[gateway] ?? gateway;
+
+    return method ? `${provider}, ${METHODS[method] ?? method}` : provider;
+}
+
 export function formatDate(value) {
     return new Date(value).toLocaleDateString('en-IN', {
         day: 'numeric',

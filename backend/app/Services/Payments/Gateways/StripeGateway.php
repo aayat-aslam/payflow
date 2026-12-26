@@ -119,4 +119,29 @@ class StripeGateway implements PaymentGatewayInterface
             ? [$eventType, ['data' => ['object' => $intent]]]
             : null;
     }
+
+    public function cancel(Payment $payment): ?array
+    {
+        $response = Http::withToken((string) config('payments.gateways.stripe.secret_key'))
+            ->acceptJson()
+            ->asForm()
+            ->timeout(config('payments.http.timeout', 15))
+            ->connectTimeout(config('payments.http.connect_timeout', 5))
+            ->post(
+                rtrim(config('payments.gateways.stripe.api_url'), '/').
+                '/payment_intents/'.$payment->gateway_order_id.'/cancel',
+                ['cancellation_reason' => 'abandoned']
+            );
+
+        // Stripe refuses when the payment has just succeeded or is processing.
+        if ($response->status() === 400) {
+            return null;
+        }
+
+        $intent = $response->throw()->json();
+
+        return ($intent['status'] ?? null) === 'canceled'
+            ? ['payment_intent.canceled', ['data' => ['object' => $intent]]]
+            : null;
+    }
 }

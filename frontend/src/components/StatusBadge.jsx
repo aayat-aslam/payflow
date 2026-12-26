@@ -3,6 +3,13 @@ const STATUSES = {
     processing: ['Processing', 'bg-brand-soft text-brand-dark'],
     completed: ['Completed', 'bg-emerald-100 text-emerald-900'],
     cancelled: ['Cancelled', 'bg-slate-200 text-slate-700'],
+    active: ['Active', 'bg-emerald-100 text-emerald-900'],
+    expired: ['Expired', 'bg-slate-200 text-slate-700'],
+    initiated: ['Pending', 'bg-amber-100 text-amber-900'],
+    pending: ['Pending', 'bg-amber-100 text-amber-900'],
+    succeeded: ['Paid', 'bg-emerald-100 text-emerald-900'],
+    partially_refunded: ['Partly refunded', 'bg-brand-soft text-brand-dark'],
+    refunded: ['Refunded', 'bg-slate-200 text-slate-700'],
     failed: ['Failed', 'bg-red-100 text-red-800'],
 };
 
