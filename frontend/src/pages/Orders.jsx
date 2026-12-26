@@ -7,7 +7,7 @@ import PageHeader from '../components/PageHeader';
 import Pagination from '../components/Pagination';
 
 // Shared by the heading row and each order so the columns line up.
-const COLUMNS = 'gap-x-4 md:grid-cols-[2.75rem_1fr_6.5rem_9rem_7.5rem_1.25rem]';
+const COLUMNS = 'gap-x-4 md:grid-cols-[2.75rem_1fr_6.5rem_11.25rem_7.5rem_1.25rem]';
 
 export default function Orders() {
     const [orders, setOrders] = useState([]);
@@ -58,6 +58,16 @@ export default function Orders() {
         setError('');
         setPage(nextPage);
         window.scrollTo({ top: 0 });
+    };
+
+    const updateOrder = (updated) => {
+        setOrders((current) =>
+            current.map((order) =>
+                order.id === updated.id
+                    ? { ...order, status: updated.status }
+                    : order
+            )
+        );
     };
 
     const retry = () => {
@@ -127,7 +137,11 @@ export default function Orders() {
                 <ul className="divide-y divide-line">
                     {orders.map((order) => (
                         <li key={order.id}>
-                            <OrderRow order={order} columns={COLUMNS} />
+                            <OrderRow
+                                order={order}
+                                columns={COLUMNS}
+                                onUpdate={updateOrder}
+                            />
                         </li>
                     ))}
                 </ul>

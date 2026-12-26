@@ -23,6 +23,7 @@ class OrderController extends Controller
             ->where('user_id', $request->user()->id)
             ->with('items')
             ->latest()
+            ->latest('id') // Keeps orders from the same second in a fixed order.
             ->paginate(10);
 
         return OrderResource::collection($orders);

@@ -86,6 +86,11 @@ Route::prefix('v1')->group(function () {
             [PaymentController::class, 'show']
         )->whereNumber('payment');
 
+        Route::post(
+            '/payments/{payment}/sync',
+            [PaymentController::class, 'sync']
+        )->whereNumber('payment')->middleware('throttle:60,1');
+
         Route::get(
             '/payments/{payment}/checkout',
             [PaymentController::class, 'checkout']

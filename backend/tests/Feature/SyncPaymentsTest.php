@@ -141,6 +141,65 @@ class SyncPaymentsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_customer_page_check_completes_order(): void
+    {
+        $payment = $this->createPayment('razorpay', 'order_001');
+
+        $this->fakeRazorpay('order_001', [
+            ['id' => 'pay_captured', 'status' => 'captured'],
+        ]);
+
+        $this->actingAs($payment->user, 'api')
+            ->postJson("/api/v1/payments/{$payment->id}/sync")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'succeeded');
+
+        $this->assertSame('completed', $payment->order->fresh()->status);
+    }
+
+    public function test_page_check_limits_requests_to_the_provider(): void
+    {
+        $payment = $this->createPayment('razorpay', 'order_001');
+
+        $this->fakeRazorpay('order_001', []);
+
+        $this->actingAs($payment->user, 'api');
+
+        $url = "/api/v1/payments/{$payment->id}/sync";
+
+        $this->postJson($url)->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->postJson($url)->assertOk();
+
+        Http::assertSentCount(1);
+
+        $this->travel(5)->seconds();
+
+        $this->postJson($url)->assertOk();
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_page_check_survives_a_provider_error(): void
+    {
+        $payment = $this->createPayment('razorpay', 'order_001');
+
+        Http::fake(['*' => Http::response([], 500)]);
+
+        $this->actingAs($payment->user, 'api')
+            ->postJson("/api/v1/payments/{$payment->id}/sync")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending');
+    }
+
+    public function test_customer_cannot_check_another_users_payment(): void
+    {
+        $payment = $this->createPayment('razorpay', 'order_001');
+
+        $this->actingAs(User::factory()->create(), 'api')
+            ->postJson("/api/v1/payments/{$payment->id}/sync")
+            ->assertNotFound();
+    }
+
     private function createPayment(string $gateway, ?string $gatewayOrderId): Payment
     {
         $user = User::factory()->create();

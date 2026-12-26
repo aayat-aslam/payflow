@@ -3,8 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Payment;
-use App\Services\Payments\PaymentGatewayManager;
-use App\Services\Payments\Webhooks\PaymentStateTransitionService;
+use App\Services\Payments\PaymentSyncService;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -15,11 +14,8 @@ class SyncPayments extends Command
 
     protected $description = 'Update unfinished payments whose webhook never arrived';
 
-    public function handle(
-        PaymentGatewayManager $gateways,
-        PaymentStateTransitionService $transitions
-    ): int {
-
+    public function handle(PaymentSyncService $sync): int
+    {
         $order = $this->option('order');
 
         if ($order !== null && ! ctype_digit($order)) {
@@ -51,14 +47,7 @@ class SyncPayments extends Command
             }
 
             try {
-                $result = $gateways->driver($payment->gateway)->findResult($payment);
-
-                if ($result) {
-                    // Same checks as a webhook, including amount and currency.
-                    $transitions->apply($payment->gateway, ...$result);
-                }
-
-                $this->line("{$label}: {$payment->fresh()->status}");
+                $this->line("{$label}: {$sync->sync($payment)->status}");
             } catch (Throwable $exception) {
                 // One failed check must not stop the others.
                 report($exception);

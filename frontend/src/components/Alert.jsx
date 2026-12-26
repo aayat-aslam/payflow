@@ -1,5 +1,6 @@
 const TONES = {
     error: 'border-red-200 bg-red-50 text-red-800',
+    info: 'border-line bg-brand-soft text-brand-dark',
     success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
 };
 

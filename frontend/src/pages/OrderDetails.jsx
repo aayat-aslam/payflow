@@ -5,6 +5,7 @@ import Message from '../components/Message';
 import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
 import { formatDateTime, formatPrice } from '../lib/format';
+import { refreshPayment } from '../lib/refreshPayment';
 import api from '../services/api';
 
 export default function OrderDetails() {
@@ -14,6 +15,8 @@ export default function OrderDetails() {
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [refreshing, setRefreshing] = useState(false);
+    const [notice, setNotice] = useState(null);
 
     useEffect(() => {
         let active = true;
@@ -45,6 +48,20 @@ export default function OrderDetails() {
             active = false;
         };
     }, [id]);
+
+    const checkPayment = async () => {
+        setRefreshing(true);
+        setNotice(null);
+
+        const result = await refreshPayment(id);
+
+        if (result.order) {
+            setOrder(result.order);
+        }
+
+        setNotice(result);
+        setRefreshing(false);
+    };
 
     if (loading) {
         return (
@@ -178,13 +195,32 @@ export default function OrderDetails() {
                             </div>
                         </dl>
 
+                        {notice && (
+                            <Alert tone={notice.tone} className="mt-6">
+                                {notice.text}
+                            </Alert>
+                        )}
+
                         {order.status === 'pending_payment' && (
-                            <Link
-                                to={`/checkout/${order.id}`}
-                                className="btn btn-primary mt-6 min-h-12 w-full"
-                            >
-                                Pay now
-                            </Link>
+                            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                                <Link
+                                    to={`/checkout/${order.id}`}
+                                    className="btn btn-primary min-h-12"
+                                >
+                                    Pay now
+                                </Link>
+
+                                <button
+                                    type="button"
+                                    onClick={checkPayment}
+                                    disabled={refreshing}
+                                    className="btn btn-secondary min-h-12"
+                                >
+                                    {refreshing
+                                        ? 'Checking payment...'
+                                        : 'Refresh payment'}
+                                </button>
+                            </div>
                         )}
                     </div>
                 </article>

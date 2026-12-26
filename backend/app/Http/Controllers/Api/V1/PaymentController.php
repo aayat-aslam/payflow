@@ -11,14 +11,18 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Services\Payments\PaymentService;
+use App\Services\Payments\PaymentSyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Validator;
+use Throwable;
 
 class PaymentController extends Controller
 {
     public function __construct(
-        private readonly PaymentService $paymentService
+        private readonly PaymentService $paymentService,
+        private readonly PaymentSyncService $syncService
     ) {}
 
     /**
@@ -140,6 +144,34 @@ class PaymentController extends Controller
             ->where('user_id', $request->user()->id)
             ->whereKey($payment)
             ->firstOrFail();
+
+        return new PaymentResource($payment);
+    }
+
+    /**
+     * Check an unfinished payment with the provider and return it.
+     */
+    public function sync(
+        Request $request,
+        int $payment
+    ): PaymentResource {
+
+        $payment = Payment::query()
+            ->where('user_id', $request->user()->id)
+            ->whereKey($payment)
+            ->firstOrFail();
+
+        // The page calls this repeatedly; limit requests to the provider.
+        if (Cache::add("payment-sync:{$payment->id}", true, 4)) {
+            try {
+                $payment = $this->syncService->sync($payment);
+            } catch (Throwable $exception) {
+                // The webhook or the next check can still confirm it.
+                report($exception);
+
+                $payment->refresh();
+            }
+        }
 
         return new PaymentResource($payment);
     }

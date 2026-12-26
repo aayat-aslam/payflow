@@ -14,21 +14,42 @@ export async function createPayment(orderId, gateway, idempotencyKey) {
     return response.data.data;
 }
 
-export async function getPayment(paymentId, signal) {
-    const response = await api.get(`/payments/${paymentId}`, { signal });
+/**
+ * Return the payment after the server has checked it with the provider.
+ */
+export async function syncPayment(paymentId, signal) {
+    const response = await api.post(`/payments/${paymentId}/sync`, null, {
+        signal,
+        // The server waits up to 15 seconds for the payment provider.
+        timeout: 30000,
+    });
 
     return response.data.data;
+}
+
+async function findOpenPayment(orderId) {
+    const response = await api.get(`/orders/${orderId}/payments`);
+
+    return response.data.data.find((payment) =>
+        ['initiated', 'pending'].includes(payment.status)
+    );
+}
+
+/**
+ * Check the order's unfinished payment with the provider. Returns null when
+ * there is no unfinished payment.
+ */
+export async function syncOrderPayment(orderId) {
+    const open = await findOpenPayment(orderId);
+
+    return open ? syncPayment(open.id) : null;
 }
 
 /**
  * Return the order's unfinished payment with its checkout details, or null.
  */
 export async function getOpenPayment(orderId) {
-    const response = await api.get(`/orders/${orderId}/payments`);
-
-    const open = response.data.data.find((payment) =>
-        ['initiated', 'pending'].includes(payment.status)
-    );
+    const open = await findOpenPayment(orderId);
 
     if (!open) {
         return null;

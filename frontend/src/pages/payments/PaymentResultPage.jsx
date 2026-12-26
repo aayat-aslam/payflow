@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { getPayment } from '../../api/paymentApi';
+import { syncPayment } from '../../api/paymentApi';
 import Alert from '../../components/Alert';
 import Message from '../../components/Message';
 import PageHeader from '../../components/PageHeader';
@@ -49,7 +49,7 @@ export default function PaymentResultPage() {
             let finished = false;
 
             try {
-                const result = await getPayment(paymentId, controller.signal);
+                const result = await syncPayment(paymentId, controller.signal);
 
                 setPayment(result);
                 setError('');
